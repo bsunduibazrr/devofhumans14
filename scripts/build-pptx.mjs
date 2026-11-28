@@ -1,8 +1,9 @@
 /**
- * Бие даалт 02, 03-ыг засварлах боломжтой PowerPoint (.pptx) болгон гаргана.
- * Агуулгыг вэбтэй ижил src/decks/*.ts файлуудаас уншина.
+ * «Өөрөө сурсан 6 зүйл» илтгэлийг засварлах боломжтой PowerPoint (.pptx) болгон гаргана.
+ * Агуулгыг вэбтэй ижил src/decks/selflearn.ts файлаас уншина.
+ * Слайд бүрт шилжилт (push), элемент бүрт гарч ирэх анимэйшн (Ascend / Fade) нэмнэ.
  *
- *   node scripts/build-pptx.mjs        →  public/downloads/biydalt2.pptx, biydalt3.pptx
+ *   node scripts/build-pptx.mjs   →   public/downloads/self-learned-6.pptx
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -12,47 +13,36 @@ import JSZip from "jszip";
 import sharp from "sharp";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import {
-  ArrowDown,
-  BookOpen,
-  Check,
-  CircleAlert,
-  CircleHelp,
-  Landmark,
-  Scale,
-  X,
-} from "lucide-react";
-import * as D2 from "../src/decks/biydalt2.ts";
-import * as D3 from "../src/decks/biydalt3.ts";
+import { ArrowRight, Lightbulb, Quote } from "lucide-react";
+import * as D from "../src/decks/selflearn.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "public/downloads");
 const ASSETS = path.join(ROOT, "scripts/pptx-assets");
+const FILE = "self-learned-6";
 
 /* ------------------------------------------------------------------ */
 /* Design tokens (globals.css-тэй ижил)                                */
 /* ------------------------------------------------------------------ */
 
 const C = {
-  paper: "EDE6DC", // дэвсгэр зургийн бодит өнгө
+  paper: "EDE6DC",
   ink: "15312A",
   ink2: "3C524A",
   mute: "7F8C83",
   rule: "D6CDBB",
   accent: "B8612F",
-  accentSoft: "ECDCCC",
+  accentSoft: "F0E2D3",
   accentLight: "E7A477",
+  ghost: "E6D3BF",
   card: "F7F3EC",
   white: "FFFFFF",
 };
 const SERIF = "Georgia";
 const SANS = "Arial";
-
 const W = 13.333;
 const H = 7.5;
 const MX = 0.75;
-const TOP = 0.8; // агуулгын дээд хил
-const BOTTOM = 6.86; // агуулгын доод хил
 
 /* ------------------------------------------------------------------ */
 /* Text helpers                                                        */
@@ -63,53 +53,18 @@ const clean = (t) =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** Текстийн мөрийн тоог ойролцоогоор (Кирилл үсгийн дундаж өргөнөөр) */
 function lineCount(text, pt, w, k = 0.56) {
   const per = Math.max(1, Math.floor(w / ((pt / 72) * k)));
-  return clean(text)
-    .split("\n")
-    .reduce((n, p) => {
-      // үг таслахгүй: үгээр нь багцалж тооцно
-      let lines = 1;
-      let cur = 0;
-      for (const word of p.split(" ")) {
-        const len = word.length + (cur ? 1 : 0);
-        if (cur + len > per && cur > 0) {
-          lines++;
-          cur = word.length;
-        } else cur += len;
-      }
-      return n + lines;
-    }, 0);
-}
-const textH = (text, pt, w, ls = 1.25, k) =>
-  (lineCount(text, pt, w, k) * pt * ls) / 72;
-
-/** [n] ишлэл ба "мэдээлэл олдсонгүй"-г тусгай хэлбэржүүлнэ */
-function runs(text, o = {}) {
-  const t = clean(text);
-  const parts = t
-    .split(/(\s?(?:\[\d+\])+|Баталгаатай мэдээлэл олдсонгүй)/g)
-    .filter(Boolean);
-  return parts.map((p) => {
-    if (/^\s?\[/.test(p))
-      return {
-        text: " " + p.trim(),
-        options: {
-          ...o,
-          color: o.refColor ?? C.mute,
-          fontSize: Math.max(7, (o.fontSize ?? 13) * 0.72),
-          bold: false,
-          italic: false,
-        },
-      };
-    if (p === D2.NO_INFO)
-      return {
-        text: p,
-        options: { ...o, italic: true, color: o.naColor ?? C.mute },
-      };
-    return { text: p, options: { ...o } };
-  });
+  let lines = 1;
+  let cur = 0;
+  for (const word of clean(text).split(" ")) {
+    const len = word.length + (cur ? 1 : 0);
+    if (cur + len > per && cur > 0) {
+      lines++;
+      cur = word.length;
+    } else cur += len;
+  }
+  return lines;
 }
 
 /** Гарчгийн HTML → runs (mark хийсэн үгийг налуу, accent өнгөөр) */
@@ -119,16 +74,12 @@ function titleRuns(html, o = {}) {
   let last = 0;
   let m;
   while ((m = re.exec(html))) {
-    if (m.index > last)
-      out.push({ text: html.slice(last, m.index), options: { ...o } });
+    if (m.index > last) out.push({ text: html.slice(last, m.index), options: { ...o } });
     out.push({ text: m[1], options: { ...o, italic: true, color: C.accent } });
     last = re.lastIndex;
   }
-  if (last < html.length)
-    out.push({ text: html.slice(last), options: { ...o } });
-  return out
-    .map((r) => ({ ...r, text: r.text.replace(/\s+/g, " ") }))
-    .filter((r) => r.text.length);
+  if (last < html.length) out.push({ text: html.slice(last), options: { ...o } });
+  return out.map((r) => ({ ...r, text: r.text.replace(/\s+/g, " ") })).filter((r) => r.text.length);
 }
 const plainTitle = (html) =>
   clean(html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, ""));
@@ -141,2064 +92,467 @@ const iconCache = new Map();
 async function icon(Comp, color, sw = 1.7) {
   const key = `${Comp.displayName}-${color}-${sw}`;
   if (iconCache.has(key)) return iconCache.get(key);
-  const svg = renderToStaticMarkup(
-    createElement(Comp, { size: 256, color: "#" + color, strokeWidth: sw }),
-  );
-  const buf = await sharp(Buffer.from(svg), { density: 300 })
-    .resize(256, 256)
-    .png()
-    .toBuffer();
+  const svg = renderToStaticMarkup(createElement(Comp, { size: 256, color: "#" + color, strokeWidth: sw }));
+  const buf = await sharp(Buffer.from(svg), { density: 300 }).resize(256, 256).png().toBuffer();
   const data = "image/png;base64," + buf.toString("base64");
   iconCache.set(key, data);
   return data;
 }
 
 const DPI = 170;
-const CUR = { deck: "", i: 0 };
-/** Зургийг хүрээнд таарч тайрч, доод градиент, бөөрөнхий булан (дэвсгэрийн өнгөөр) нэмнэ */
-async function photo(src, w, h, { radius = 0.16, grad = "bottom" } = {}) {
+/** Зургийг хүрээнд тааруулж тайрч, градиент, бөөрөнхий булан, (сонголтоор) хүрээ нэмнэ. PNG (тунгалаг булан). */
+async function photo(src, w, h, { radius = 0.22, grad = 0.6, border = 0, circle = false } = {}) {
   const pw = Math.round(w * DPI);
   const ph = Math.round(h * DPI);
-  const r = Math.round(radius * DPI);
+  const r = circle ? pw / 2 : Math.round(radius * DPI);
+  const b = Math.round(border * DPI);
   const file = path.join(ROOT, "public", src);
-  const gradSvg =
-    grad === "left"
-      ? `<linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#15312a" stop-opacity=".95"/><stop offset=".55" stop-color="#15312a" stop-opacity=".82"/><stop offset="1" stop-color="#15312a" stop-opacity=".45"/></linearGradient>`
-      : `<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#15312a" stop-opacity="0"/><stop offset="1" stop-color="#15312a" stop-opacity=".6"/></linearGradient>`;
   const overlay = Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${pw}" height="${ph}"><defs>${gradSvg}</defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${pw}" height="${ph}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset=".5" stop-color="#15312a" stop-opacity="0"/><stop offset="1" stop-color="#15312a" stop-opacity="${grad}"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`,
   );
   const mask = Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${pw}" height="${ph}"><rect width="${pw}" height="${ph}" rx="${r}" ry="${r}" fill="#fff"/></svg>`,
   );
-  const img = await sharp(file)
-    .resize(pw, ph, { fit: "cover", position: "attention" })
-    .modulate({ saturation: 0.92 })
-    .composite([{ input: overlay }])
-    .png()
+  let img = await sharp(file)
+    .resize(pw - 2 * b, ph - 2 * b, { fit: "cover", position: "attention" })
+    .composite(grad ? [{ input: await sharp(overlay).resize(pw - 2 * b, ph - 2 * b).toBuffer() }] : [])
     .toBuffer();
-  const rounded = await sharp(img)
-    .composite([{ input: mask, blend: "dest-in" }])
-    .png()
-    .toBuffer();
-  const flat = await sharp({
-    create: { width: pw, height: ph, channels: 3, background: "#" + C.paper },
-  })
+  if (b)
+    img = await sharp(img)
+      .extend({ top: b, bottom: b, left: b, right: b, background: "#" + C.paper })
+      .toBuffer();
+  const rounded = await sharp(img).composite([{ input: mask, blend: "dest-in" }]).png().toBuffer();
+  // булангуудыг дэвсгэрийн өнгөөр дүүргэж JPEG болгоно (файлын хэмжээ бага)
+  const flat = await sharp({ create: { width: pw, height: ph, channels: 3, background: "#" + C.paper } })
     .composite([{ input: rounded }])
     .jpeg({ quality: 84, mozjpeg: true })
     .toBuffer();
   return "image/jpeg;base64," + flat.toString("base64");
 }
 
-const bgData = (name) =>
-  "image/jpeg;base64," +
-  fs.readFileSync(path.join(ASSETS, name)).toString("base64");
+const bgData = (name) => "image/jpeg;base64," + fs.readFileSync(path.join(ASSETS, name)).toString("base64");
 
 /* ------------------------------------------------------------------ */
-/* Drawing primitives                                                  */
+/* Drawing kit. `g` = анимэйшний бүлэг (0,1,2…): objectName-д бичигдэнэ  */
 /* ------------------------------------------------------------------ */
+
+let UID = 0;
+const nm = (g, fx = "rise") => (g === undefined ? undefined : `g${g}_${fx}_${++UID}`);
 
 function makeKit(pres) {
   const S = pres.shapes;
-
-  const text = (sl, t, o) =>
+  const text = (sl, t, { g, fx, ...o }) =>
     sl.addText(t, {
       margin: 0,
       valign: "top",
       fontFace: SANS,
       color: C.ink,
       isTextBox: true,
+      objectName: nm(g, fx),
       ...o,
     });
-
-  const rrect = (
-    sl,
-    x,
-    y,
-    w,
-    h,
-    {
-      fill = C.card,
-      line,
-      lineW = 0.75,
-      r = 0.16,
-      dash,
-      transparency,
-      shadow,
-    } = {},
-  ) =>
+  const rrect = (sl, x, y, w, h, { fill = C.card, line, lineW = 0.75, r = 0.16, transparency, shadow, g, fx } = {}) =>
     sl.addShape(S.ROUNDED_RECTANGLE, {
-      x,
-      y,
-      w,
-      h,
+      x, y, w, h,
       rectRadius: r,
-      fill: fill
-        ? { color: fill, transparency: transparency ?? 0 }
-        : { type: "none" },
-      line: line
-        ? { color: line, width: lineW, dashType: dash ?? "solid" }
-        : { type: "none" },
-      shadow: shadow
-        ? {
-            type: "outer",
-            color: C.ink,
-            opacity: 0.28,
-            blur: 18,
-            offset: 6,
-            angle: 90,
-          }
-        : undefined,
+      objectName: nm(g, fx),
+      fill: fill ? { color: fill, transparency: transparency ?? 0 } : { type: "none" },
+      line: line ? { color: line, width: lineW } : { type: "none" },
+      shadow: shadow ? { type: "outer", color: C.ink, opacity: 0.3, blur: 20, offset: 8, angle: 90 } : undefined,
     });
-
-  const circle = (sl, x, y, d, fill, line) =>
+  const circle = (sl, x, y, d, fill, { line, g, fx, shadow } = {}) =>
     sl.addShape(S.OVAL, {
-      x,
-      y,
-      w: d,
-      h: d,
+      x, y, w: d, h: d,
+      objectName: nm(g, fx),
       fill: fill ? { color: fill } : { type: "none" },
-      line: line ? { color: line, width: 1.25 } : { type: "none" },
+      line: line ? { color: line, width: 1 } : { type: "none" },
+      shadow: shadow ? { type: "outer", color: C.accent, opacity: 0.35, blur: 14, offset: 5, angle: 90 } : undefined,
     });
-
-  const hline = (sl, x, y, w, color = C.rule, width = 0.75) =>
-    sl.addShape(S.LINE, { x, y, w, h: 0, line: { color, width } });
-
-  const vline = (sl, x, y, h, color = C.rule, width = 1) =>
-    sl.addShape(S.LINE, { x, y, w: 0, h, line: { color, width } });
-
-  /** дугуй дотор icon */
-  const iconDisc = async (
-    sl,
-    Comp,
-    x,
-    y,
-    d,
-    { bg = C.accentSoft, fg = C.accent, sw = 1.6, ratio = 0.5 } = {},
-  ) => {
-    circle(sl, x, y, d, bg);
+  const hline = (sl, x, y, w, color = C.rule, width = 0.75, g) =>
+    sl.addShape(S.LINE, { x, y, w, h: 0, line: { color, width }, objectName: nm(g) });
+  const image = (sl, data, x, y, w, h, { g, fx = "fade", rotate } = {}) =>
+    sl.addImage({ data, x, y, w, h, rotate, objectName: nm(g, fx) });
+  const iconAt = async (sl, Comp, x, y, s, color = C.accent, { g, sw = 1.8, fx = "fade" } = {}) =>
+    sl.addImage({ data: await icon(Comp, color, sw), x, y, w: s, h: s, objectName: nm(g, fx) });
+  /** дугуй/дөрвөлжин дотор icon (нэг бүлэгт) */
+  const iconDisc = async (sl, Comp, x, y, d, { bg = C.accentSoft, fg = C.accent, sw = 1.6, ratio = 0.5, square = false, g, line, shadow } = {}) => {
+    if (square) rrect(sl, x, y, d, d, { fill: bg, r: d * 0.26, g, fx: "pop" });
+    else circle(sl, x, y, d, bg, { line, g, fx: "pop", shadow });
     const s = d * ratio;
-    sl.addImage({
-      data: await icon(Comp, fg, sw),
-      x: x + (d - s) / 2,
-      y: y + (d - s) / 2,
-      w: s,
-      h: s,
-    });
+    await iconAt(sl, Comp, x + (d - s) / 2, y + (d - s) / 2, s, fg, { g, sw, fx: "pop" });
   };
-  const iconAt = async (sl, Comp, x, y, s, color = C.accent, sw = 1.8) =>
-    sl.addImage({ data: await icon(Comp, color, sw), x, y, w: s, h: s });
-
-  /** жижиг mono маягийн шошго */
   const label = (sl, t, x, y, w, color = C.accent, o = {}) =>
-    text(sl, clean(t).toUpperCase(), {
-      x,
-      y,
-      w,
-      h: 0.22,
-      fontSize: 8,
-      bold: true,
-      color,
-      charSpacing: 1.5,
-      ...o,
-    });
-
-  return { text, rrect, circle, hline, vline, iconDisc, iconAt, label };
+    text(sl, clean(t).toUpperCase(), { x, y, w, h: 0.24, fontSize: 9, bold: true, color, charSpacing: 2, ...o });
+  return { text, rrect, circle, hline, image, iconAt, iconDisc, label };
 }
 
 /* ------------------------------------------------------------------ */
-/* Deck-level frame: chrome, head                                      */
+/* Frame pieces                                                        */
 /* ------------------------------------------------------------------ */
 
-function chrome(K, sl, { deckNo, sub, i, n, name }) {
+const nn = (i) => String(i + 1).padStart(2, "0");
+
+function chrome(K, sl, i, n, sub, name) {
   K.text(
     sl,
     [
-      { text: `БИЕ ДААЛТ ${deckNo}`, options: { bold: true, color: C.accent } },
+      { text: D.DECK_TITLE.toUpperCase(), options: { bold: true, color: C.accent } },
       { text: "  ·  ", options: { color: C.mute } },
       { text: sub.toUpperCase(), options: { color: C.ink2 } },
     ],
-    { x: MX, y: 0.28, w: 7, h: 0.22, fontSize: 8, charSpacing: 1.5 },
+    { x: MX, y: 0.3, w: 8, h: 0.22, fontSize: 8, charSpacing: 1.5 },
   );
   K.text(
     sl,
     [
-      {
-        text: String(i + 1).padStart(2, "0"),
-        options: { bold: true, color: C.ink },
-      },
+      { text: nn(i), options: { bold: true, color: C.ink } },
       { text: ` / ${String(n).padStart(2, "0")}`, options: { color: C.mute } },
       { text: `   ${name.toUpperCase()}`, options: { color: C.ink2 } },
     ],
-    { x: MX, y: H - 0.42, w: 7, h: 0.22, fontSize: 8, charSpacing: 1.2 },
+    { x: MX, y: H - 0.42, w: 8, h: 0.22, fontSize: 8, charSpacing: 1.2 },
   );
+  // доод прогресс зураас
+  K.hline(sl, 0, H - 0.02, W, C.rule, 1.5);
+  if (i > 0) K.hline(sl, 0, H - 0.02, (W * i) / (n - 1), C.accent, 1.5);
 }
 
-/** pill-ийн өргөн */
-const pillW = (t, pt = 7) => 0.2 + clean(t).length * (pt / 72) * 0.66;
-
-/** Толгой: улсын код + tag, алхмын pill-үүд, гарчиг. Өндрийг буцаана. */
-function headBlock(K, { flag, tag, steps, step, title, w, titlePt = 30 }) {
-  const titleLines = lineCount(plainTitle(title), titlePt, w, 0.57);
-  const titleH = (titleLines * titlePt * 1.12) / 72 + 0.06;
-  const stepsH = steps ? 0.4 : 0;
-  const h = 0.3 + stepsH + 0.12 + titleH;
-  const draw = (sl, x, y) => {
-    let tx = x;
-    if (flag) {
-      K.rrect(sl, x, y + 0.01, 0.36, 0.21, { fill: C.ink, r: 0.04 });
-      K.text(sl, flag, {
-        x,
-        y: y + 0.01,
-        w: 0.36,
-        h: 0.21,
-        fontSize: 7.5,
-        bold: true,
-        color: C.paper,
-        align: "center",
-        valign: "middle",
-        charSpacing: 1,
-      });
-      tx += 0.48;
-    }
-    K.label(sl, tag, tx, y + 0.02, w - (tx - x), C.accent);
-    let yy = y + 0.3;
-    if (steps) {
-      let px = x;
-      steps.forEach((st, i) => {
-        const pw = pillW(st);
-        const on = i === step;
-        const done = i < step;
-        K.rrect(sl, px, yy + 0.03, pw, 0.24, {
-          fill: on ? C.accent : null,
-          line: on ? C.accent : done ? C.ink2 : C.rule,
-          r: 0.12,
-        });
-        K.text(sl, st.toUpperCase(), {
-          x: px,
-          y: yy + 0.03,
-          w: pw,
-          h: 0.24,
-          fontSize: 7,
-          align: "center",
-          valign: "middle",
-          color: on ? C.white : done ? C.ink2 : C.mute,
-          bold: on,
-          charSpacing: 0.8,
-        });
-        px += pw + 0.07;
-      });
-      yy += stepsH;
-    }
-    K.text(sl, titleRuns(title), {
-      x,
-      y: yy + 0.1,
-      w,
-      h: titleH,
-      fontFace: SERIF,
-      fontSize: titlePt,
-      color: C.ink,
-      lineSpacingMultiple: 0.98,
+/** 6 сэдвийн зам */
+async function rail(K, sl, x, y, topic, g = 0) {
+  let cx = x;
+  for (let i = 0; i < D.TOPICS.length; i++) {
+    const on = i === topic;
+    const done = i < topic;
+    const d = on ? 0.42 : 0.32;
+    const cy = y + (0.42 - d) / 2;
+    if (i > 0) K.hline(sl, cx - 0.16, y + 0.21, 0.16, done || on ? C.ink2 : C.rule, 0.75, g);
+    await K.iconDisc(sl, D.TOPICS[i].icon, cx, cy, d, {
+      bg: on ? C.accent : C.paper,
+      fg: on ? C.white : done ? C.ink2 : C.mute,
+      line: on ? undefined : done ? C.ink2 : C.rule,
+      ratio: 0.5,
+      sw: 1.9,
+      g,
+      shadow: on,
     });
-  };
-  return { h, draw };
-}
-
-const subBlock = (K, t, w, pt = 14) => {
-  const h = textH(t, pt, w, 1.3, 0.56) + 0.04;
-  return {
-    h,
-    draw: (sl, x, y) =>
-      K.text(sl, runs(t, { fontSize: pt }), {
-        x,
-        y,
-        w,
-        h,
-        fontFace: SERIF,
-        italic: true,
-        fontSize: pt,
-        color: C.ink2,
-      }),
-  };
-};
-
-/** Блокуудыг босоо чиглэлд голлуулж байрлуулна */
-async function stack(
-  sl,
-  blocks,
-  x,
-  { top = TOP, bottom = BOTTOM, gap = 0.18, align = "center" } = {},
-) {
-  const total = blocks.reduce((s, b) => s + b.h, 0) + gap * (blocks.length - 1);
-  if (total > bottom - top + 0.01)
-    console.warn(
-      `  ! багтахгүй: ${CUR.deck} слайд ${CUR.i + 1} (${total.toFixed(2)} > ${(bottom - top).toFixed(2)} in)`,
-    );
-  let y =
-    align === "center" ? top + Math.max(0, (bottom - top - total) / 2) : top;
-  for (const b of blocks) {
-    await b.draw(sl, x, y);
-    y += b.h + (b.gapAfter ?? gap);
-  }
-  return total;
-}
-
-/* ------------------------------------------------------------------ */
-/* Reusable content blocks                                             */
-/* ------------------------------------------------------------------ */
-
-function statsBlock(K, stats, w) {
-  const n = stats.length;
-  const gap = 0.3;
-  const cw = (w - gap * (n - 1)) / n;
-  const labH =
-    Math.max(...stats.map((s) => textH(s.label, 11, cw, 1.25))) + 0.04;
-  const h = 0.1 + 0.28 + 0.58 + 0.04 + labH;
-  return {
-    h,
-    draw: async (sl, x, y) => {
-      for (let i = 0; i < n; i++) {
-        const s = stats[i];
-        const cx = x + i * (cw + gap);
-        K.hline(sl, cx, y, cw, C.ink, 1.25);
-        await K.iconAt(sl, s.icon, cx, y + 0.12, 0.22, C.accent, 1.7);
-        K.text(sl, s.num, {
-          x: cx,
-          y: y + 0.38,
-          w: cw + 0.2,
-          h: 0.58,
-          fontFace: SERIF,
-          fontSize: 31,
-          color: C.ink,
-          valign: "middle",
-        });
-        K.text(sl, runs(s.label, { fontSize: 11 }), {
-          x: cx,
-          y: y + 0.98,
-          w: cw,
-          h: labH,
-          fontSize: 11,
-          color: C.ink2,
-        });
-      }
-    },
-  };
-}
-
-function factsBlock(K, facts, w, pt = 12.5) {
-  const rows = facts.map((f) => {
-    const t = (f.bold ? f.bold + " " : "") + f.text;
-    return { f, h: Math.max(0.3, textH(t, pt, w - 0.42, 1.25)) };
-  });
-  const gap = 0.1;
-  const h = rows.reduce((s, r) => s + r.h, 0) + gap * (rows.length - 1);
-  return {
-    h,
-    draw: async (sl, x, y) => {
-      let yy = y;
-      for (const { f, h: rh } of rows) {
-        await K.iconAt(
-          sl,
-          f.icon,
-          x,
-          yy + 0.02,
-          0.22,
-          f.muted ? C.mute : C.accent,
-          1.8,
-        );
-        const body = [];
-        if (f.bold)
-          body.push({
-            text: f.bold + " ",
-            options: { bold: true, fontSize: pt },
-          });
-        body.push(
-          ...runs(f.text, { fontSize: pt, color: f.muted ? C.ink2 : C.ink }),
-        );
-        K.text(sl, body, {
-          x: x + 0.38,
-          y: yy,
-          w: w - 0.42,
-          h: rh,
-          fontSize: pt,
-          color: C.ink,
-          lineSpacingMultiple: 1.05,
-        });
-        yy += rh + gap;
-      }
-    },
-  };
-}
-
-/** Зургийн хүрээ: сүүдэр, badge, эх сурвалж */
-async function photoFrame(K, sl, p, x, y, w, h) {
-  K.rrect(sl, x, y, w, h, { fill: C.ink, r: 0.16, shadow: true });
-  sl.addImage({ data: await photo(p.src, w, h), x, y, w, h, altText: p.alt });
-  const bw = pillW(p.badge, 7.5) + 0.1;
-  K.rrect(sl, x + 0.18, y + 0.18, bw, 0.28, {
-    fill: C.ink,
-    r: 0.14,
-    transparency: 12,
-  });
-  K.text(sl, p.badge, {
-    x: x + 0.18,
-    y: y + 0.18,
-    w: bw,
-    h: 0.28,
-    fontSize: 7.5,
-    color: C.paper,
-    align: "center",
-    valign: "middle",
-    charSpacing: 1.2,
-  });
-  K.text(sl, p.credit, {
-    x: x + 0.2,
-    y: y + h - 0.34,
-    w: w - 0.4,
-    h: 0.22,
-    fontSize: 7.5,
-    color: "F2EEE8",
-    align: "right",
-  });
-}
-
-/** Карт: icon дугуй, pill/дугаар, гарчиг, тайлбар, нэмэлт */
-async function card(
-  K,
-  sl,
-  c,
-  x,
-  y,
-  w,
-  h,
-  { titlePt = 19, descPt = 12.5, num } = {},
-) {
-  const dark = c.tone === "ink";
-  const warn = c.tone === "warn";
-  const acc = c.tone === "accent";
-  K.rrect(sl, x, y, w, h, {
-    fill: dark ? C.ink : warn ? null : acc ? C.accentSoft : C.card,
-    line: dark ? C.ink : warn ? C.accent : C.rule,
-    dash: warn ? "dash" : undefined,
-    lineW: warn ? 1.1 : 0.75,
-  });
-  const p = 0.28;
-  await K.iconDisc(sl, c.icon, x + p, y + p, 0.6, {
-    bg: dark ? "2C4640" : C.accentSoft,
-    fg: dark ? C.accentLight : C.accent,
-  });
-  const pill = c.pill ?? (num !== undefined ? `0${num}` : null);
-  if (pill)
-    K.text(sl, pill.toUpperCase(), {
-      x: x + w - p - 2.2,
-      y: y + p + 0.04,
-      w: 2.2,
-      h: 0.22,
-      fontSize: 7.5,
-      bold: true,
-      color: dark ? C.accentLight : C.accent,
-      align: "right",
-      charSpacing: 1.2,
-    });
-
-  const iw = w - 2 * p;
-  const tH = textH(c.title, titlePt, iw, 1.15, 0.5);
-  const dH = textH(c.desc, descPt, iw, 1.3);
-  const eH = c.extra ? textH(c.extra, descPt + 0.5, iw, 1.28, 0.5) + 0.2 : 0;
-  const blockH = tH + 0.08 + dH + eH;
-  let yy = y + h - p - blockH;
-  K.text(sl, c.title, {
-    x: x + p,
-    y: yy,
-    w: iw,
-    h: tH,
-    fontFace: SERIF,
-    fontSize: titlePt,
-    color: dark ? C.paper : C.ink,
-    lineSpacingMultiple: 0.95,
-  });
-  yy += tH + 0.08;
-  K.text(
-    sl,
-    runs(c.desc, {
-      fontSize: descPt,
-      refColor: dark ? "9AA8A0" : C.mute,
-      naColor: dark ? "C9D1CB" : C.mute,
-    }),
-    {
-      x: x + p,
-      y: yy,
-      w: iw,
-      h: dH,
-      fontSize: descPt,
-      color: dark ? "E8E2D6" : C.ink,
-      lineSpacingMultiple: 1.08,
-    },
-  );
-  yy += dH;
-  if (c.extra) {
-    K.hline(sl, x + p, yy + 0.09, iw, dark ? "3A524B" : C.rule);
-    K.text(
-      sl,
-      runs(c.extra, {
-        fontSize: descPt + 0.5,
-        refColor: dark ? "9AA8A0" : C.mute,
-      }),
-      {
-        x: x + p,
-        y: yy + 0.17,
-        w: iw,
-        h: eH - 0.17,
-        fontFace: SERIF,
-        italic: true,
-        fontSize: descPt + 0.5,
-        color: dark ? "D8D2C6" : C.ink2,
-      },
-    );
+    cx += d + 0.16;
   }
 }
 
-/** Карт ямар өндөр байх ёстойг тооцно */
-function cardNeed(c, w, { titlePt = 19, descPt = 12.5 } = {}) {
-  const iw = w - 0.56;
-  return (
-    0.28 +
-    0.6 +
-    0.3 +
-    textH(c.title, titlePt, iw, 1.15, 0.5) +
-    0.08 +
-    textH(c.desc, descPt, iw, 1.3) +
-    (c.extra ? textH(c.extra, descPt + 0.5, iw, 1.28, 0.5) + 0.2 : 0) +
-    0.28
-  );
+/** Гарчиг: өндрийг тооцоолж зурна, өндрийг буцаана */
+function title(K, sl, html, x, y, w, pt, g = 2, ls = 1.0, align = "left") {
+  const lines = lineCount(plainTitle(html), pt, w, 0.5);
+  const h = (lines * pt * 1.08 * ls) / 72 + 0.08;
+  K.text(sl, titleRuns(html), { x, y, w, h, fontFace: SERIF, fontSize: pt, color: C.ink, lineSpacingMultiple: ls, align, g });
+  return h;
 }
 
-function verdictBlock(K, t, w, IconC) {
-  const h = Math.max(0.5, textH(t, 13, w - 0.9, 1.25) + 0.24);
-  return {
-    h,
-    draw: async (sl, x, y) => {
-      K.rrect(sl, x, y, w, h, { fill: C.accentSoft, r: 0.12 });
-      if (IconC)
-        await K.iconAt(
-          sl,
-          IconC,
-          x + 0.25,
-          y + (h - 0.22) / 2,
-          0.22,
-          C.accent,
-          2,
-        );
-      K.text(sl, runs(t, { fontSize: 13, bold: true }), {
-        x: x + (IconC ? 0.6 : 0.28),
-        y: y + 0.12,
-        w: w - 0.9,
-        h: h - 0.24,
-        fontSize: 13,
-        bold: true,
-        color: C.accent,
-        valign: "middle",
-      });
-    },
-  };
+function italic(K, sl, t, x, y, w, pt, g, color = C.ink2) {
+  const h = (lineCount(t, pt, w, 0.5) * pt * 1.3) / 72 + 0.06;
+  K.text(sl, t, { x, y, w, h, fontFace: SERIF, italic: true, fontSize: pt, color, g });
+  return h;
 }
 
-/** Икон + дугаар + текст бүхий жагсаалт (санал, чиг үүрэг) */
-function recsBlock(K, items, w, pt = 14) {
-  const rows = items.map((it) => {
-    const t = (it.bold ? it.bold + ". " : "") + it.text;
-    const th = textH(t, pt, w - 0.95, 1.22);
-    const sh = it.sub ? textH(it.sub, 11, w - 0.95, 1.2) + 0.04 : 0;
-    return { it, th, sh, h: Math.max(0.46, th + sh) + 0.16 };
+/* ------------------------------------------------------------------ */
+/* Slides                                                              */
+/* ------------------------------------------------------------------ */
+
+async function coverSlide(K, sl, s) {
+  const x = MX;
+  const w = 5.5;
+  K.label(sl, s.tag, x, 1.75, w, C.accent, { g: 0 });
+  K.hline(sl, x, 2.08, 1.4, C.rule, 0.75, 0);
+  const th = title(K, sl, s.title, x, 2.3, w, 46, 1, 0.95);
+  const sh = italic(K, sl, s.sub, x, 2.3 + th + 0.15, 5.0, 17, 2);
+  const hy = 2.3 + th + 0.15 + sh + 0.35;
+  await K.iconDisc(sl, ArrowRight, x, hy, 0.36, { bg: C.paper, fg: C.accent, line: C.rule, g: 3 });
+  K.label(sl, "Товчоор үргэлжлүүлнэ", x + 0.5, hy + 0.07, 3, C.mute, { g: 3 });
+
+  // мозайк
+  const mx = 6.65;
+  const mw = W - MX - mx;
+  const my = 0.85;
+  const mh = 5.75;
+  const gap = 0.16;
+  const tw = (mw - 2 * gap) / 3;
+  const thh = (mh - gap) / 2;
+  for (let i = 0; i < D.TOPICS.length; i++) {
+    const t = D.TOPICS[i];
+    const col = i % 3;
+    const row = Math.floor(i / 3);
+    const tx = mx + col * (tw + gap);
+    const ty = my + row * (thh + gap) + (col === 1 ? 0.22 : 0) - (col === 1 ? 0 : 0.05);
+    const g = 4 + i;
+    K.image(sl, await photo(t.img, tw, thh, { radius: 0.18, grad: 0.85 }), tx, ty, tw, thh, { g, fx: "zoom" });
+    K.text(sl, nn(i), { x: tx + 0.16, y: ty + thh - 0.95, w: 1, h: 0.42, fontFace: SERIF, fontSize: 24, color: C.accentLight, g });
+    await K.iconDisc(sl, t.icon, tx + tw - 0.54, ty + thh - 0.92, 0.38, { bg: "3A5049", fg: C.paper, g });
+    K.text(sl, t.name, { x: tx + 0.16, y: ty + thh - 0.5, w: tw - 0.3, h: 0.34, fontFace: SERIF, fontSize: 14, color: C.paper, g });
+  }
+}
+
+async function ideaSlide(K, sl, s) {
+  const t = D.TOPICS[s.topic];
+  const x = MX;
+  const w = 5.45;
+  // ghost дугаар
+  K.text(sl, nn(s.topic), { x: x - 0.25, y: 0.9, w: 6, h: 3.6, fontFace: SERIF, fontSize: 250, color: C.ghost, g: 0, fx: "fade" });
+  await rail(K, sl, x, 1.0, s.topic, 0);
+  K.label(sl, `Өөрөө сурсан · ${nn(s.topic)} / 06`, x, 1.68, w, C.accent, { g: 1 });
+  let y = 1.98;
+  y += title(K, sl, s.title, x, y, w, 50, 2, 0.95) + 0.08;
+  y += italic(K, sl, s.idea, x, y, w, 17, 3) + 0.22;
+
+  // chips
+  const cw = (w - 0.3) / 3;
+  const ch = 1.38;
+  for (let i = 0; i < s.chips.length; i++) {
+    const c = s.chips[i];
+    const cx = x + i * (cw + 0.15);
+    const g = 4 + i;
+    K.rrect(sl, cx, y, cw, ch, { fill: C.white, transparency: 35, line: C.rule, r: 0.14, g, fx: "pop" });
+    await K.iconDisc(sl, c.icon, cx + 0.16, y + 0.16, 0.52, {
+      square: true,
+      bg: i === 1 ? C.accent : C.ink,
+      fg: i === 1 ? C.white : C.paper,
+      ratio: 0.52,
+      g,
+    });
+    K.text(sl, c.text, { x: cx + 0.16, y: y + 0.78, w: cw - 0.28, h: 0.5, fontSize: 11.5, bold: true, color: C.ink, g, fx: "pop" });
+  }
+  y += ch + 0.25;
+
+  // жишээ
+  const eh = 0.3 + (lineCount(s.example, 13, w - 0.85, 0.52) * 13 * 1.3) / 72 + 0.2;
+  K.rrect(sl, x, y, w, eh, { fill: C.accentSoft, r: 0.1, g: 8 });
+  K.rrect(sl, x, y, 0.05, eh, { fill: C.accent, r: 0, g: 8 });
+  await K.iconAt(sl, Quote, x + 0.22, y + 0.18, 0.3, C.accent, { g: 8 });
+  K.label(sl, "Жишээ", x + 0.66, y + 0.16, 2, C.accent, { g: 8, fontSize: 8 });
+  K.text(sl, s.example, { x: x + 0.66, y: y + 0.42, w: w - 0.85, h: eh - 0.5, fontSize: 13, color: C.ink, g: 8 });
+
+  // зураг
+  const px = 6.75;
+  const pw = W - MX - px;
+  const py = 0.9;
+  const ph = 5.8;
+  K.image(sl, await photo(s.photo.src, pw, ph), px, py, pw, ph, { g: 0, fx: "wipe" });
+  K.rrect(sl, px + 0.2, py + 0.2, 0.25 + s.photo.badge.length * 0.085, 0.32, { fill: C.ink, transparency: 18, r: 0.16, g: 1 });
+  K.text(sl, s.photo.badge, { x: px + 0.2, y: py + 0.2, w: 0.25 + s.photo.badge.length * 0.085, h: 0.32, fontSize: 8, bold: true, color: C.paper, align: "center", valign: "middle", charSpacing: 1.5, g: 1 });
+  K.text(sl, s.photo.credit, { x: px + pw - 4.2, y: py + ph - 0.32, w: 4.0, h: 0.2, fontSize: 7, color: "E8E2D8", align: "right", g: 1 });
+  if (s.inset) {
+    const iw = 2.15;
+    const ih = 1.62;
+    K.image(sl, await photo(s.inset.src, iw, ih, { radius: 0.16, grad: 0.4, border: 0.06 }), px - 0.45, py + ph - ih - 0.15, iw, ih, { g: 9, fx: "zoom", rotate: -5 });
+  }
+  await K.iconDisc(sl, t.icon, px + pw - 0.55, py - 0.22, 0.8, { bg: C.accent, fg: C.white, ratio: 0.46, g: 9, shadow: true });
+}
+
+async function caseSlide(K, sl, s) {
+  // зураг (зүүн)
+  const px = MX;
+  const pw = 5.65;
+  const py = 0.9;
+  const ph = 5.8;
+  K.image(sl, await photo(s.photo.src, pw, ph), px, py, pw, ph, { g: 0, fx: "wipe" });
+  const bw = 0.25 + s.photo.badge.length * 0.085;
+  K.rrect(sl, px + 0.2, py + 0.2, bw, 0.32, { fill: C.ink, transparency: 18, r: 0.16, g: 1 });
+  K.text(sl, s.photo.badge, { x: px + 0.2, y: py + 0.2, w: bw, h: 0.32, fontSize: 8, bold: true, color: C.paper, align: "center", valign: "middle", charSpacing: 1.5, g: 1 });
+  K.text(sl, s.photo.credit, { x: px + pw - 4.2, y: py + ph - 0.32, w: 4.0, h: 0.2, fontSize: 7, color: "E8E2D8", align: "right", g: 1 });
+
+  // текст (баруун)
+  const x = 6.95;
+  const w = W - MX - x;
+  await rail(K, sl, x, 0.95, s.topic, 0);
+  K.label(sl, `Кейс · ${nn(s.topic)}`, x, 1.6, w, C.accent, { g: 1 });
+  // байршил, он
+  let wx = x;
+  for (const it of s.where) {
+    const ww = 0.5 + it.text.length * 0.075;
+    K.rrect(sl, wx, 1.92, ww, 0.34, { fill: C.white, transparency: 40, line: C.rule, r: 0.17, g: 2 });
+    await K.iconAt(sl, it.icon, wx + 0.12, 2.0, 0.18, C.accent, { g: 2 });
+    K.text(sl, it.text, { x: wx + 0.36, y: 1.92, w: ww - 0.4, h: 0.34, fontSize: 10, color: C.ink2, valign: "middle", g: 2 });
+    wx += ww + 0.1;
+  }
+  let y = 2.42;
+  y += title(K, sl, s.title, x, y, w, 36, 3, 0.95) + 0.2;
+
+  // статистик
+  const sw = (w - 0.4) / 3;
+  for (let i = 0; i < s.stats.length; i++) {
+    const st = s.stats[i];
+    const sx = x + i * (sw + 0.2);
+    const g = 4 + i;
+    K.hline(sl, sx, y, sw, C.ink, 1.25, g);
+    await K.iconAt(sl, st.icon, sx, y + 0.16, 0.28, C.accent, { g });
+    const npt = st.num.length > 5 ? 34 : 42;
+    K.text(sl, st.num, { x: sx, y: y + 0.5, w: sw + 0.1, h: 0.72, fontFace: SERIF, fontSize: npt, color: C.ink, valign: "bottom", g });
+    K.text(sl, st.label, { x: sx, y: y + 1.28, w: sw, h: 0.5, fontSize: 10.5, color: C.ink2, g });
+  }
+  y += 1.95;
+
+  // дүгнэлт
+  const ih = Math.max(0.85, (lineCount(s.insight, 15, w - 1.05, 0.5) * 15 * 1.25) / 72 + 0.4);
+  K.rrect(sl, x, y, w, ih, { fill: C.ink, r: 0.14, shadow: true, g: 8 });
+  await K.iconDisc(sl, Lightbulb, x + 0.2, y + (ih - 0.5) / 2, 0.5, { bg: "34493F", fg: C.accentLight, g: 8 });
+  K.text(sl, s.insight, { x: x + 0.88, y: y + 0.1, w: w - 1.05, h: ih - 0.2, fontFace: SERIF, fontSize: 15, color: C.paper, valign: "middle", g: 8 });
+  y += ih + 0.2;
+  K.text(sl, "Эх сурвалж: " + s.src, { x, y, w, h: 0.22, fontSize: 8, color: C.mute, g: 9 });
+}
+
+async function thanksSlide(K, sl, s) {
+  K.label(sl, s.tag, 0, 1.15, W, C.accent, { align: "center", g: 0 });
+  const th = title(K, sl, s.title, 1.4, 1.5, W - 2.8, 50, 1, 0.95, "center");
+  const sy = 1.5 + th + 0.1;
+  K.text(sl, s.sub, { x: 1.5, y: sy, w: W - 3, h: 0.45, fontFace: SERIF, italic: true, fontSize: 18, color: C.ink2, align: "center", g: 2 });
+
+  // 6 тойрог зураг
+  const d = 1.25;
+  const gap = 0.55;
+  const total = D.TOPICS.length * d + (D.TOPICS.length - 1) * gap;
+  let ox = (W - total) / 2;
+  const oy = sy + 0.85;
+  for (let i = 0; i < D.TOPICS.length; i++) {
+    const t = D.TOPICS[i];
+    const g = 3 + i;
+    K.image(sl, await photo(t.img, d, d, { circle: true, grad: 0, border: 0.05 }), ox, oy, d, d, { g, fx: "zoom" });
+    await K.iconDisc(sl, t.icon, ox + d - 0.38, oy + d - 0.38, 0.42, { bg: C.accent, fg: C.white, g });
+    K.text(sl, t.name.toUpperCase(), { x: ox - 0.3, y: oy + d + 0.14, w: d + 0.6, h: 0.3, fontSize: 8, bold: true, color: C.ink2, align: "center", charSpacing: 1, g });
+    ox += d + gap;
+  }
+  const qw = 2.6;
+  K.rrect(sl, (W - qw) / 2, oy + d + 0.75, qw, 0.46, { fill: C.ink, r: 0.23, g: 10 });
+  K.text(sl, "АСУУЛТ БАЙНА УУ?", { x: (W - qw) / 2, y: oy + d + 0.75, w: qw, h: 0.46, fontSize: 10, bold: true, color: C.paper, align: "center", valign: "middle", charSpacing: 2, g: 10 });
+}
+
+/* ------------------------------------------------------------------ */
+/* Animation XML (PowerPoint timing)                                   */
+/* ------------------------------------------------------------------ */
+
+/** Слайдын XML-д push шилжилт ба бүлэглэсэн гарч ирэх анимэйшн нэмнэ */
+function animateSlideXml(xml) {
+  const shapes = [];
+  const re = /<p:(sp|pic)>\s*<p:nv(?:Sp|Pic)Pr>\s*<p:cNvPr id="(\d+)" name="g(\d+)_(\w+)_\d+"/g;
+  let m;
+  while ((m = re.exec(xml))) shapes.push({ kind: m[1], id: m[2], g: Number(m[3]), fx: m[4] });
+
+  let ctn = 2;
+  const id = () => ++ctn;
+  const tgt = (spid) => `<p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl>`;
+  const set = (spid) =>
+    `<p:set><p:cBhvr><p:cTn id="${id()}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>${tgt(spid)}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set>`;
+  const anim = (spid, attr, from, to, dur, extra = "") =>
+    `<p:anim calcmode="lin" valueType="num"><p:cBhvr><p:cTn id="${id()}" dur="${dur}" fill="hold"${extra}/>${tgt(spid)}<p:attrNameLst><p:attrName>${attr}</p:attrName></p:attrNameLst></p:cBhvr><p:tavLst><p:tav tm="0"><p:val><p:strVal val="${from}"/></p:val></p:tav><p:tav tm="100000"><p:val><p:strVal val="${to}"/></p:val></p:tav></p:tavLst></p:anim>`;
+  const fade = (spid, dur) =>
+    `<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="${id()}" dur="${dur}"/>${tgt(spid)}</p:cBhvr></p:animEffect>`;
+  const wipe = (spid, dur) =>
+    `<p:animEffect transition="in" filter="wipe(up)"><p:cBhvr><p:cTn id="${id()}" dur="${dur}"/>${tgt(spid)}</p:cBhvr></p:animEffect>`;
+
+  const effects = shapes.map((s, k) => {
+    const delay = s.g * 110;
+    const node = k === 0 ? "afterEffect" : "withEffect";
+    const grp = s.kind === "sp" ? ' grpId="0"' : "";
+    let preset;
+    let body;
+    if (s.fx === "rise") {
+      preset = 'presetID="47" presetClass="entr" presetSubtype="0"';
+      body =
+        set(s.id) +
+        fade(s.id, 700) +
+        anim(s.id, "ppt_x", "#ppt_x", "#ppt_x", 700) +
+        anim(s.id, "ppt_y", "#ppt_y+.06", "#ppt_y", 700, ' decel="100000"');
+    } else if (s.fx === "zoom" || s.fx === "pop") {
+      preset = 'presetID="53" presetClass="entr" presetSubtype="16"';
+      body =
+        set(s.id) +
+        anim(s.id, "ppt_w", "0", "#ppt_w", s.fx === "pop" ? 450 : 650) +
+        anim(s.id, "ppt_h", "0", "#ppt_h", s.fx === "pop" ? 450 : 650) +
+        fade(s.id, s.fx === "pop" ? 450 : 650);
+    } else if (s.fx === "wipe") {
+      preset = 'presetID="22" presetClass="entr" presetSubtype="4"';
+      body = set(s.id) + wipe(s.id, 900);
+    } else {
+      preset = 'presetID="10" presetClass="entr" presetSubtype="0"';
+      body = set(s.id) + fade(s.id, 600);
+    }
+    return `<p:par><p:cTn id="${id()}" ${preset} fill="hold"${grp} nodeType="${node}"><p:stCondLst><p:cond delay="${delay}"/></p:stCondLst><p:childTnLst>${body}</p:childTnLst></p:cTn></p:par>`;
   });
-  const h = rows.reduce((s, r) => s + r.h, 0);
-  return {
-    h,
-    draw: async (sl, x, y) => {
-      let yy = y;
-      for (let i = 0; i < rows.length; i++) {
-        const { it, th, sh, h: rh } = rows[i];
-        const hl = Boolean(it.hl);
-        const cy = yy + (rh - 0.44) / 2;
-        K.rrect(sl, x, cy, 0.44, 0.44, {
-          fill: hl ? C.ink : C.accentSoft,
-          r: 0.1,
-        });
-        await K.iconAt(
-          sl,
-          it.icon,
-          x + 0.11,
-          cy + 0.11,
-          0.22,
-          hl ? C.accentLight : C.accent,
-          1.8,
-        );
-        K.text(sl, String(i + 1), {
-          x: x + 0.55,
-          y: cy,
-          w: 0.2,
-          h: 0.44,
-          fontSize: 8.5,
-          bold: true,
-          color: C.mute,
-          valign: "middle",
-        });
-        const ty = yy + (rh - th - sh) / 2;
-        const body = [];
-        if (it.bold)
-          body.push({
-            text: it.bold + ". ",
-            options: { bold: true, fontSize: pt },
-          });
-        body.push(...runs(it.text, { fontSize: pt }));
-        K.text(sl, body, {
-          x: x + 0.85,
-          y: ty,
-          w: w - 0.9,
-          h: th,
-          fontSize: pt,
-          color: C.ink,
-          lineSpacingMultiple: 1.05,
-        });
-        if (it.sub)
-          K.text(sl, runs(it.sub, { fontSize: 11 }), {
-            x: x + 0.85,
-            y: ty + th,
-            w: w - 0.9,
-            h: sh,
-            fontSize: 11,
-            color: C.ink2,
-          });
-        if (i < rows.length - 1) K.hline(sl, x, yy + rh, w);
-        yy += rh;
-      }
-    },
-  };
+
+  // cTn id-г дарааллаар нь зөв өгөхийн тулд эхний гурвыг тусад нь тоолно
+  const transition = `<p:transition spd="slow"><p:push dir="u"/></p:transition>`;
+  let timing = "";
+  if (shapes.length) {
+    const bld = shapes
+      .filter((s) => s.kind === "sp")
+      .map((s) => `<p:bldP spid="${s.id}" grpId="0" animBg="1"/>`)
+      .join("");
+    timing =
+      `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>` +
+      `<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>` +
+      `<p:par><p:cTn id="${ctn + 1000}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond></p:stCondLst><p:childTnLst>` +
+      `<p:par><p:cTn id="${ctn + 1001}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>` +
+      effects.join("") +
+      `</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>` +
+      `</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>` +
+      `</p:childTnLst></p:cTn></p:par></p:tnLst>` +
+      (bld ? `<p:bldLst>${bld}</p:bldLst>` : "") +
+      `</p:timing>`;
+  }
+  // хуучин transition/timing байвал арилгаад clrMapOvr-ийн дараа оруулна
+  xml = xml.replace(/<p:transition[\s\S]*?<\/p:transition>/, "").replace(/<p:timing>[\s\S]*?<\/p:timing>/, "");
+  if (xml.includes("</p:clrMapOvr>")) return xml.replace("</p:clrMapOvr>", "</p:clrMapOvr>" + transition + timing);
+  return xml.replace("</p:cSld>", "</p:cSld>" + transition + timing);
 }
 
 /* ------------------------------------------------------------------ */
-/* Geometry presets                                                    */
+/* Build                                                               */
 /* ------------------------------------------------------------------ */
 
-const COL = { lx: MX, lw: 6.3, rx: 7.45, rw: W - MX - 7.45 }; // зураг бүхий хоёр багана
-const EVEN = { lx: MX, lw: 5.95, rx: 7.15, rw: W - MX - 7.15 }; // хариуцлагын хоёр багана
-const FULL = { x: MX, w: W - 2 * MX };
-
-/* ------------------------------------------------------------------ */
-/* Deck builder                                                        */
-/* ------------------------------------------------------------------ */
-
-async function newPres(title) {
+async function build() {
   const pres = new pptxgen();
   pres.layout = "LAYOUT_WIDE";
-  pres.title = title;
+  pres.title = "Хэн ч заагаагүй — өөрөө сурсан 6 зүйл";
   pres.author = "Бие даалт";
   pres.theme = { headFontFace: SERIF, bodyFontFace: SANS };
-  pres.defineSlideMaster({
-    title: "PAPER",
-    background: { data: bgData("bg-faint.jpg") },
-  });
-  pres.defineSlideMaster({
-    title: "PAPER_INTRO",
-    background: { data: bgData("bg-intro.jpg") },
-  });
-  return pres;
-}
-
-/* ----------------------------- Бие даалт 03 ----------------------------- */
-
-async function buildDeck3() {
-  const { slides, STEPS, COUNTRIES } = D3;
-  const pres = await newPres("Бие даалт 03 · Химийн инженерийн 3 том алдаа");
+  pres.defineSlideMaster({ title: "PAPER", background: { data: bgData("bg-faint.jpg") } });
+  pres.defineSlideMaster({ title: "PAPER_INTRO", background: { data: bgData("bg-intro.jpg") } });
   const K = makeKit(pres);
-  let section = null;
+  const n = D.slides.length;
 
-  for (let i = 0; i < slides.length; i++) {
-    const s = slides[i];
-    const secName =
-      s.country !== undefined ? COUNTRIES[s.country].name : "Танилцуулга";
-    if (secName !== section) {
-      pres.addSection({ title: secName });
-      section = secName;
-    }
-    const sl = pres.addSlide({
-      masterName: s.kind === "intro" ? "PAPER_INTRO" : "PAPER",
-      sectionTitle: secName,
-    });
-    Object.assign(CUR, { deck: "03", i });
-    chrome(K, sl, {
-      deckNo: "03",
-      sub: s.country !== undefined ? secName : "Кейс шинжилгээ",
-      i,
-      n: slides.length,
-      name: s.name,
-    });
-
-    const head = (w, o = {}) =>
-      headBlock(K, {
-        flag: s.country !== undefined ? COUNTRIES[s.country].code : null,
-        tag: s.tag,
-        steps: s.step !== undefined ? STEPS : null,
-        step: s.step,
-        title: s.title,
-        w,
-        ...o,
-      });
-
-    switch (s.kind) {
-      case "intro":
-        await introSlide(K, sl, {
-          tag: s.tag,
-          title: s.title,
-          sub: s.sub,
-          flowLabel: "Кейс бүрт 5 слайд",
-          flow: STEPS,
-          cards: COUNTRIES.map((c) => ({
-            country: `${c.name} · ${c.year}`,
-            name: c.caseName,
-            icon: c.icon,
-            img: c.img,
-          })),
-        });
-        break;
-
-      case "case": {
-        const blocks = [
-          head(COL.lw),
-          subBlock(K, s.sub, COL.lw),
-          statsBlock(K, s.stats, COL.lw),
-          factsBlock(K, s.facts, COL.lw),
-        ];
-        if (s.src) blocks.push(srcBlock(K, s.src, COL.lw));
-        await stack(sl, blocks, COL.lx);
-        await photoFrame(K, sl, s.photo, COL.rx, 1.15, COL.rw, 5.4);
-        break;
-      }
-
-      case "theory": {
-        const w = FULL.w;
-        const cw = (w - 0.35) / 2;
-        const ch = 3.05;
-        const theory = {
-          h: ch,
-          draw: async (sl2, x, y) => {
-            const cards = [
-              {
-                icon: Scale,
-                name: "Утилитаризм",
-                meta: "Бентам, Милл · Үр дагавраар дүгнэнэ",
-                text: s.util,
-              },
-              {
-                icon: BookOpen,
-                name: "Деонтологи",
-                meta: "Кант · Үүргээр дүгнэнэ",
-                text: s.deon,
-              },
-            ];
-            for (let k = 0; k < 2; k++) {
-              const cx = x + k * (cw + 0.35);
-              const c = cards[k];
-              K.rrect(sl2, cx, y, cw, ch, { fill: C.card, line: C.rule });
-              await K.iconDisc(sl2, c.icon, cx + 0.4, y + 0.38, 0.74, {
-                bg: C.ink,
-                fg: C.paper,
-                sw: 1.5,
-              });
-              K.text(sl2, c.name, {
-                x: cx + 0.4,
-                y: y + 1.25,
-                w: cw - 0.8,
-                h: 0.5,
-                fontFace: SERIF,
-                fontSize: 28,
-                color: C.ink,
-              });
-              K.label(sl2, c.meta, cx + 0.4, y + 1.78, cw - 0.8);
-              K.text(sl2, clean(c.text), {
-                x: cx + 0.4,
-                y: y + 2.1,
-                w: cw - 0.8,
-                h: 0.85,
-                fontSize: 14,
-                color: C.ink,
-                lineSpacingMultiple: 1.1,
-              });
-            }
-          },
-        };
-        await stack(
-          sl,
-          [head(w), theory, verdictBlock(K, s.verdict, w, X)],
-          FULL.x,
-          { gap: 0.28 },
-        );
-        break;
-      }
-
-      case "account": {
-        const L = EVEN;
-        const rowsBlock = {
-          h: 0.32 + s.rows.length * 0.5,
-          draw: async (sl2, x, y) => {
-            const nw =
-              Math.max(...s.rows.map((r) => r.text.length)) * 0.105 + 0.3;
-            K.label(sl2, s.systemLabel, x, y, L.lw, C.mute);
-            let yy = y + 0.32;
-            for (const r of s.rows) {
-              if (r.ok) K.circle(sl2, x, yy + 0.12, 0.26, C.ink);
-              else K.circle(sl2, x, yy + 0.12, 0.26, null, C.accent);
-              await K.iconAt(
-                sl2,
-                r.ok ? Check : X,
-                x + 0.06,
-                yy + 0.18,
-                0.14,
-                r.ok ? C.paper : C.accent,
-                3,
-              );
-              K.text(sl2, r.text, {
-                x: x + 0.4,
-                y: yy,
-                w: nw,
-                h: 0.5,
-                fontSize: 14,
-                bold: true,
-                color: r.ok ? C.ink : C.mute,
-                valign: "middle",
-                strike: r.ok ? undefined : "sngStrike",
-              });
-              if (r.note)
-                K.text(sl2, clean(r.note), {
-                  x: x + 0.45 + nw,
-                  y: yy,
-                  w: L.lw - 0.45 - nw,
-                  h: 0.5,
-                  fontSize: 12,
-                  color: C.ink2,
-                  align: "right",
-                  valign: "middle",
-                });
-              yy += 0.5;
-              K.hline(sl2, x, yy, L.lw);
-            }
-          },
-        };
-        const gap = {
-          h: Math.max(0.4, textH(s.gap, 13.5, L.lw - 0.4, 1.25)),
-          draw: async (sl2, x, y) => {
-            await K.iconAt(sl2, CircleAlert, x, y + 0.03, 0.24, C.accent, 1.9);
-            K.text(sl2, clean(s.gap), {
-              x: x + 0.38,
-              y,
-              w: L.lw - 0.4,
-              h: 0.45,
-              fontSize: 13.5,
-              bold: true,
-              color: C.accent,
-            });
-          },
-        };
-        const blocks = [head(L.lw), rowsBlock, gap];
-        if (s.src) blocks.push(srcBlock(K, s.src, L.lw));
-        await stack(sl, blocks, L.lx);
-        await lawCard(K, sl, s.law, L.rx, L.rw);
-        break;
-      }
-
-      case "decision": {
-        const w = FULL.w;
-        const cw = (w - 2 * 0.32) / 3;
-        const ch = 3.4;
-        const grid = {
-          h: ch,
-          draw: async (sl2, x, y) => {
-            for (let k = 0; k < s.items.length; k++) {
-              const it = s.items[k];
-              const dark = k === 1;
-              const cx = x + k * (cw + 0.32);
-              K.rrect(sl2, cx, y, cw, ch, {
-                fill: dark ? C.ink : C.card,
-                line: dark ? C.ink : C.rule,
-              });
-              K.text(sl2, `0${k + 1}`, {
-                x: cx + cw - 0.75,
-                y: y + 0.3,
-                w: 0.45,
-                h: 0.25,
-                fontSize: 9,
-                bold: true,
-                color: C.accent,
-                align: "right",
-              });
-              await K.iconDisc(sl2, it.icon, cx + 0.38, y + 0.38, 0.9, {
-                bg: dark ? "2C4640" : C.accentSoft,
-                fg: dark ? C.accentLight : C.accent,
-                sw: 1.4,
-              });
-              K.text(sl2, clean(it.text), {
-                x: cx + 0.38,
-                y: y + 1.7,
-                w: cw - 0.76,
-                h: ch - 1.95,
-                fontFace: SERIF,
-                fontSize: 21,
-                color: dark ? C.paper : C.ink,
-                valign: "bottom",
-                lineSpacingMultiple: 1.02,
-              });
-            }
-          },
-        };
-        await stack(sl, [head(w), grid], FULL.x, { gap: 0.3 });
-        break;
-      }
-
-      case "recs": {
-        await stack(
-          sl,
-          [head(COL.lw), recsBlock(K, s.items, COL.lw, 13.5)],
-          COL.lx,
-        );
-        await photoFrame(K, sl, s.photo, COL.rx, 1.15, COL.rw, 5.4);
-        break;
-      }
-    }
+  for (let i = 0; i < n; i++) {
+    const s = D.slides[i];
+    const sl = pres.addSlide({ masterName: s.kind === "cover" || s.kind === "thanks" ? "PAPER_INTRO" : "PAPER" });
+    const sub =
+      s.kind === "idea" || s.kind === "case"
+        ? `${nn(s.topic)} · ${D.TOPICS[s.topic].name}`
+        : s.kind === "thanks"
+          ? "Төгсгөл"
+          : "Танилцуулга";
+    chrome(K, sl, i, n, sub, s.name);
+    if (s.kind === "cover") await coverSlide(K, sl, s);
+    else if (s.kind === "idea") await ideaSlide(K, sl, s);
+    else if (s.kind === "case") await caseSlide(K, sl, s);
+    else await thanksSlide(K, sl, s);
   }
   return pres;
 }
-
-/** Эх сурвалжийн жижиг мөр */
-function srcBlock(K, t, w) {
-  const h = textH(t, 8.5, w, 1.25, 0.6);
-  return {
-    h,
-    draw: (sl, x, y) =>
-      K.text(sl, clean(t), { x, y, w, h, fontSize: 8.5, color: C.mute }),
-  };
-}
-
-/** Хууль/шийдвэрийн хар карт (b3 account) */
-async function lawCard(K, sl, law, x, w) {
-  const fxH = law.effects.map((e) =>
-    Math.max(0.34, textH(e.text, 13, w - 1.1, 1.22)),
-  );
-  const nameH = textH(law.name, 21, w - 0.8, 1.12, 0.5);
-  const h =
-    0.6 +
-    1.45 +
-    0.35 +
-    nameH +
-    0.3 +
-    fxH.reduce((a, b) => a + b + 0.12, 0) +
-    0.3;
-  const y = TOP + (BOTTOM - TOP - h) / 2;
-  K.rrect(sl, x, y, w, h, { fill: C.ink, r: 0.2, shadow: true });
-  const p = 0.42;
-  await K.iconAt(sl, Landmark, x + p, y + 0.38, 0.26, C.accentLight, 1.5);
-  K.label(
-    sl,
-    "Бодит хариуцлагыг хууль хүлээлгэсэн",
-    x + p + 0.38,
-    y + 0.41,
-    w - 1.2,
-    C.accentLight,
-  );
-  K.text(sl, law.year, {
-    x: x + p,
-    y: y + 0.7,
-    w: w - 2 * p,
-    h: 1.4,
-    fontFace: SERIF,
-    fontSize: 92,
-    color: C.paper,
-    valign: "middle",
-  });
-  K.text(sl, law.yearNote, {
-    x: x + p,
-    y: y + 2.05,
-    w: w - 2 * p,
-    h: 0.32,
-    fontFace: SERIF,
-    italic: true,
-    fontSize: 15,
-    color: "B9BFB8",
-  });
-  K.text(sl, law.name, {
-    x: x + p,
-    y: y + 2.42,
-    w: w - 2 * p,
-    h: nameH,
-    fontFace: SERIF,
-    fontSize: 21,
-    color: C.paper,
-  });
-  let yy = y + 2.42 + nameH + 0.2;
-  K.hline(sl, x + p, yy, w - 2 * p, "3A524B");
-  yy += 0.18;
-  for (let k = 0; k < law.effects.length; k++) {
-    const e = law.effects[k];
-    await K.iconAt(sl, e.icon, x + p, yy + 0.04, 0.24, C.accentLight, 1.7);
-    K.text(sl, clean(e.text), {
-      x: x + p + 0.4,
-      y: yy,
-      w: w - 2 * p - 0.4,
-      h: fxH[k],
-      fontSize: 13,
-      color: C.paper,
-    });
-    yy += fxH[k] + 0.12;
-  }
-}
-
-/** Нүүр/танилцуулга слайд (хоёр илтгэлд ижил) */
-async function introSlide(K, sl, { tag, title, sub, flowLabel, flow, cards }) {
-  const lw = 6.2;
-  const titleB = headBlock(K, { tag, title, w: lw, titlePt: 42 });
-  const subB = subBlock(K, sub, lw - 0.4, 16);
-  const flowB = {
-    h: 0.3 + Math.ceil(flow.length / 3) * 0.44,
-    draw: (s2, x, y) => {
-      K.label(s2, flowLabel, x, y, lw, C.mute);
-      let px = x;
-      let py = y + 0.3;
-      flow.forEach((st, k) => {
-        const pw = 0.62 + clean(st).length * 0.085;
-        if (px + pw > x + lw) {
-          px = x;
-          py += 0.44;
-        }
-        K.rrect(s2, px, py, pw, 0.36, {
-          fill: "F6F2EB",
-          line: C.rule,
-          r: 0.18,
-        });
-        K.text(
-          s2,
-          [
-            {
-              text: `0${k + 1}  `,
-              options: { color: C.accent, bold: true, fontSize: 8 },
-            },
-            { text: st, options: { color: C.ink, fontSize: 11 } },
-          ],
-          { x: px, y: py, w: pw, h: 0.36, align: "center", valign: "middle" },
-        );
-        px += pw + 0.1;
-      });
-    },
-  };
-  await stack(sl, [titleB, subB, flowB], MX, { gap: 0.28 });
-
-  const x = 7.35;
-  const w = W - MX - x;
-  const gap = 0.16;
-  const ch = (5.55 - 2 * gap) / 3;
-  let y = TOP + (BOTTOM - TOP - 5.55) / 2;
-  for (let k = 0; k < cards.length; k++) {
-    const c = cards[k];
-    K.rrect(sl, x, y, w, ch, { fill: C.ink, r: 0.16, shadow: true });
-    sl.addImage({
-      data: await photo(c.img, w, ch, { grad: "left" }),
-      x,
-      y,
-      w,
-      h: ch,
-    });
-    K.text(sl, `0${k + 1}`, {
-      x: x + 0.3,
-      y,
-      w: 0.8,
-      h: ch,
-      fontFace: SERIF,
-      fontSize: 34,
-      color: C.accentLight,
-      valign: "middle",
-    });
-    K.label(sl, c.country, x + 1.15, y + ch / 2 - 0.36, w - 2, "D8D2C6");
-    K.text(sl, c.name, {
-      x: x + 1.15,
-      y: y + ch / 2 - 0.12,
-      w: w - 2.0,
-      h: 0.6,
-      fontFace: SERIF,
-      fontSize: 18,
-      color: C.paper,
-      lineSpacingMultiple: 0.95,
-    });
-    K.circle(sl, x + w - 0.8, y + ch / 2 - 0.25, 0.5, null, "7E8C84");
-    await K.iconAt(
-      sl,
-      c.icon,
-      x + w - 0.67,
-      y + ch / 2 - 0.12,
-      0.24,
-      C.paper,
-      1.6,
-    );
-    y += ch + gap;
-  }
-}
-
-/* ----------------------------- Бие даалт 02 ----------------------------- */
-
-async function buildDeck2() {
-  const { slides, GROUPS, COUNTRIES, tableHead, tableRows, referencesList } =
-    D2;
-  const pres = await newPres("Бие даалт 02 · Мэргэжлийн ёс зүй ба хариуцлага");
-  const K = makeKit(pres);
-  let section = -1;
-
-  for (let i = 0; i < slides.length; i++) {
-    const s = slides[i];
-    const g = GROUPS[s.group];
-    if (s.group !== section) {
-      pres.addSection({ title: g.name });
-      section = s.group;
-    }
-    const sl = pres.addSlide({
-      masterName: s.kind === "cover" ? "PAPER_INTRO" : "PAPER",
-      sectionTitle: g.name,
-    });
-    Object.assign(CUR, { deck: "02", i });
-    chrome(K, sl, {
-      deckNo: "02",
-      sub: g.name,
-      i,
-      n: slides.length,
-      name: s.name,
-    });
-
-    const head = (w, o = {}) =>
-      headBlock(K, {
-        flag: g.code || null,
-        tag: s.tag,
-        steps: s.step !== undefined ? g.steps : null,
-        step: s.step,
-        title: s.title,
-        w,
-        ...o,
-      });
-    const sub = (w, pt) => (s.sub ? [subBlock(K, s.sub, w, pt)] : []);
-
-    switch (s.kind) {
-      case "cover":
-        await introSlide(K, sl, {
-          tag: s.tag,
-          title: s.title,
-          sub: s.sub,
-          flowLabel: "Илтгэлийн бүтэц",
-          flow: ["Бодит сургамж", ...GROUPS.slice(1).map((x) => x.name)],
-          cards: COUNTRIES.map((c) => ({
-            country: `${c.name} · ${c.year}`,
-            name: c.org,
-            icon: c.icon,
-            img: c.img,
-          })),
-        });
-        break;
-
-      case "case":
-        await stack(
-          sl,
-          [
-            head(COL.lw),
-            ...sub(COL.lw),
-            statsBlock(K, s.stats, COL.lw),
-            factsBlock(K, s.facts, COL.lw),
-          ],
-          COL.lx,
-        );
-        await photoFrame(K, sl, s.photo, COL.rx, 1.15, COL.rw, 5.4);
-        break;
-
-      case "list": {
-        const blocks = [
-          head(COL.lw),
-          ...sub(COL.lw),
-          recsBlock(
-            K,
-            s.items.map((it) => ({ ...it, hl: Boolean(it.sub) })),
-            COL.lw,
-            13.5,
-          ),
-        ];
-        if (s.foot) blocks.push(srcBlock(K, s.foot, COL.lw));
-        await stack(sl, blocks, COL.lx);
-        await photoFrame(K, sl, s.photo, COL.rx, 1.15, COL.rw, 5.4);
-        break;
-      }
-
-      case "cards": {
-        const n = s.cards.length;
-        const gap = n === 4 ? 0.24 : 0.3;
-        const cw = (FULL.w - gap * (n - 1)) / n;
-        const opts =
-          n === 4
-            ? { titlePt: 17, descPt: 12 }
-            : n === 2
-              ? { titlePt: 24, descPt: 13.5 }
-              : { titlePt: 19, descPt: 12.5 };
-        const ch = Math.max(
-          n === 2 ? 2.3 : 2.75,
-          ...s.cards.map((c) => cardNeed(c, cw, opts)),
-        );
-        const grid = {
-          h: ch,
-          draw: async (sl2, x, y) => {
-            for (let k = 0; k < n; k++)
-              await card(
-                K,
-                sl2,
-                s.cards[k],
-                x + k * (cw + gap),
-                y,
-                cw,
-                ch,
-                opts,
-              );
-          },
-        };
-        const blocks = [head(FULL.w), ...sub(FULL.w * 0.7), grid];
-        if (s.note)
-          blocks.push(verdictBlock(K, s.note.text, FULL.w, s.note.icon));
-        await stack(sl, blocks, FULL.x);
-        break;
-      }
-
-      case "tiles": {
-        const cw = (FULL.w - 2 * 0.26) / 3;
-        const th = 1.5;
-        const grid = {
-          h: th * 2 + 0.26,
-          draw: async (sl2, x, y) => {
-            for (let k = 0; k < s.tiles.length; k++) {
-              const t = s.tiles[k];
-              const dark = k === 0 || k === 5;
-              const cx = x + (k % 3) * (cw + 0.26);
-              const cy = y + Math.floor(k / 3) * (th + 0.26);
-              K.rrect(sl2, cx, cy, cw, th, {
-                fill: dark ? C.ink : C.card,
-                line: dark ? C.ink : C.rule,
-              });
-              await K.iconDisc(sl2, t.icon, cx + 0.3, cy + 0.28, 0.56, {
-                bg: dark ? "2C4640" : C.accentSoft,
-                fg: dark ? C.accentLight : C.accent,
-              });
-              K.text(sl2, `0${k + 1}`, {
-                x: cx + cw - 0.75,
-                y: cy + 0.28,
-                w: 0.45,
-                h: 0.22,
-                fontSize: 8.5,
-                bold: true,
-                color: dark ? C.accentLight : C.accent,
-                align: "right",
-              });
-              K.text(sl2, t.text, {
-                x: cx + 0.3,
-                y: cy + 0.92,
-                w: cw - 0.6,
-                h: 0.45,
-                fontFace: SERIF,
-                fontSize: 19,
-                color: dark ? C.paper : C.ink,
-                valign: "middle",
-              });
-            }
-          },
-        };
-        await stack(sl, [head(FULL.w), ...sub(FULL.w), grid], FULL.x);
-        break;
-      }
-
-      case "ladder": {
-        const L = EVEN;
-        const ladder = {
-          h: s.rows.length * 0.58 + 0.3,
-          draw: async (sl2, x, y) => {
-            let yy = y;
-            const barX = x + L.lw - 1.7;
-            for (let k = 0; k < s.rows.length; k++) {
-              const r = s.rows[k];
-              K.text(sl2, `0${k + 1}`, {
-                x,
-                y: yy,
-                w: 0.3,
-                h: 0.58,
-                fontSize: 8.5,
-                bold: true,
-                color: C.mute,
-                valign: "middle",
-              });
-              K.rrect(sl2, x + 0.38, yy + 0.1, 0.38, 0.38, {
-                fill: C.accentSoft,
-                r: 0.09,
-              });
-              await K.iconAt(
-                sl2,
-                r.icon,
-                x + 0.47,
-                yy + 0.19,
-                0.2,
-                C.accent,
-                1.8,
-              );
-              K.text(sl2, r.text, {
-                x: x + 0.92,
-                y: yy,
-                w: L.lw - 2.8,
-                h: 0.58,
-                fontSize: 14,
-                color: C.ink,
-                valign: "middle",
-              });
-              K.rrect(sl2, barX, yy + 0.26, 1.7, 0.07, {
-                fill: "E3DCD0",
-                r: 0.035,
-              });
-              K.rrect(
-                sl2,
-                barX,
-                yy + 0.26,
-                (1.7 * (k + 1)) / s.rows.length,
-                0.07,
-                { fill: k < 2 ? C.accentLight : C.accent, r: 0.035 },
-              );
-              yy += 0.58;
-              K.hline(sl2, x, yy, L.lw);
-            }
-            K.text(sl2, "ХӨНГӨН", {
-              x: barX,
-              y: yy + 0.06,
-              w: 0.8,
-              h: 0.2,
-              fontSize: 7,
-              color: C.mute,
-              charSpacing: 1,
-            });
-            K.text(sl2, "ХҮНД", {
-              x: barX + 0.9,
-              y: yy + 0.06,
-              w: 0.8,
-              h: 0.2,
-              fontSize: 7,
-              color: C.mute,
-              align: "right",
-              charSpacing: 1,
-            });
-          },
-        };
-        await stack(sl, [head(L.lw), ...sub(L.lw), ladder], L.lx);
-        // хар карт
-        const h = 3.6;
-        const y = TOP + (BOTTOM - TOP - h) / 2;
-        const x = L.rx;
-        const w = L.rw;
-        K.rrect(sl, x, y, w, h, { fill: C.ink, r: 0.2, shadow: true });
-        await K.iconAt(
-          sl,
-          CircleHelp,
-          x + 0.42,
-          y + 0.38,
-          0.26,
-          C.accentLight,
-          1.5,
-        );
-        K.label(
-          sl,
-          "Хамрах хүрээнээс гадуур",
-          x + 0.8,
-          y + 0.41,
-          w - 1.2,
-          C.accentLight,
-        );
-        K.text(sl, "?", {
-          x: x + 0.42,
-          y: y + 0.75,
-          w: 1.2,
-          h: 1.2,
-          fontFace: SERIF,
-          fontSize: 96,
-          color: C.accentLight,
-          valign: "middle",
-        });
-        K.text(sl, s.side.label, {
-          x: x + 0.42,
-          y: y + 2.0,
-          w: w - 0.84,
-          h: 0.75,
-          fontFace: SERIF,
-          fontSize: 21,
-          color: C.paper,
-        });
-        K.hline(sl, x + 0.42, y + 2.85, w - 0.84, "3A524B");
-        K.text(sl, s.side.text, {
-          x: x + 0.42,
-          y: y + 2.98,
-          w: w - 0.84,
-          h: 0.35,
-          fontFace: SERIF,
-          italic: true,
-          fontSize: 15,
-          color: "B9BFB8",
-        });
-        break;
-      }
-
-      case "org": {
-        const L = EVEN;
-        const year = {
-          h: 2.35,
-          draw: (sl2, x, y) => {
-            K.hline(sl2, x, y, 5.2, C.ink, 1.25);
-            K.text(sl2, s.year, {
-              x,
-              y: y + 0.15,
-              w: 5,
-              h: 1.4,
-              fontFace: SERIF,
-              fontSize: 100,
-              color: C.ink,
-              valign: "middle",
-            });
-            K.text(sl2, runs(s.yearText, { fontSize: 14 }), {
-              x,
-              y: y + 1.65,
-              w: 5.2,
-              h: 0.65,
-              fontSize: 14,
-              color: C.ink2,
-            });
-          },
-        };
-        await stack(sl, [head(L.lw), ...sub(L.lw), year], L.lx);
-        // бүтэц
-        const x = L.rx;
-        const w = L.rw;
-        const nh = s.nodes.map((n) =>
-          Math.max(1.75, cardNeed(n, w, { titlePt: 18, descPt: 12.5 })),
-        );
-        const total = 0.5 + nh.reduce((a, b) => a + b + 0.36, 0);
-        let y = TOP + (BOTTOM - TOP - total) / 2;
-        const rw = 1.9;
-        K.rrect(sl, x + (w - rw) / 2, y, rw, 0.5, { fill: C.accent, r: 0.25 });
-        await K.iconAt(
-          sl,
-          Landmark,
-          x + (w - rw) / 2 + 0.3,
-          y + 0.15,
-          0.2,
-          C.white,
-          1.8,
-        );
-        K.text(sl, s.root, {
-          x: x + (w - rw) / 2 + 0.45,
-          y,
-          w: rw - 0.6,
-          h: 0.5,
-          fontSize: 12,
-          bold: true,
-          color: C.white,
-          align: "center",
-          valign: "middle",
-          charSpacing: 2,
-        });
-        y += 0.5;
-        for (let k = 0; k < s.nodes.length; k++) {
-          K.vline(sl, x + w / 2, y, 0.36, C.ink2);
-          y += 0.36;
-          await card(K, sl, s.nodes[k], x, y, w, nh[k], {
-            titlePt: 18,
-            descPt: 12.5,
-          });
-          y += nh[k];
-        }
-        break;
-      }
-
-      case "versus": {
-        const disc = 0.7;
-        const cw = (FULL.w - disc - 0.5) / 2;
-        const extraH = Math.max(
-          ...[s.a, s.b].map((c) => textH(c.extra, 14, cw - 0.8, 1.3)),
-        );
-        const ch = 0.36 + 0.66 + 0.9 + 0.3 + extraH + 0.28;
-        const grid = {
-          h: ch,
-          draw: async (sl2, x, y) => {
-            const cs = [s.a, s.b];
-            for (let k = 0; k < 2; k++) {
-              const c = cs[k];
-              const dark = c.tone === "ink";
-              const cx = x + k * (cw + disc + 0.5);
-              K.rrect(sl2, cx, y, cw, ch, {
-                fill: dark ? C.ink : C.card,
-                line: dark ? C.ink : C.rule,
-              });
-              await K.iconDisc(sl2, c.icon, cx + 0.4, y + 0.4, 0.66, {
-                bg: dark ? "2C4640" : C.accentSoft,
-                fg: dark ? C.accentLight : C.accent,
-              });
-              K.text(sl2, c.pill, {
-                x: cx + cw - 2.6,
-                y: y + 0.45,
-                w: 2.2,
-                h: 0.22,
-                fontSize: 8,
-                bold: true,
-                color: dark ? C.accentLight : C.accent,
-                align: "right",
-                charSpacing: 1.2,
-              });
-              K.text(sl2, c.title, {
-                x: cx + 0.4,
-                y: y + 1.1,
-                w: cw - 0.8,
-                h: 0.8,
-                fontFace: SERIF,
-                fontSize: 48,
-                color: dark ? C.paper : C.ink,
-                valign: "middle",
-              });
-              K.label(
-                sl2,
-                c.desc,
-                cx + 0.4,
-                y + 1.95,
-                cw - 0.8,
-                dark ? C.accentLight : C.accent,
-              );
-              K.text(
-                sl2,
-                runs(c.extra, {
-                  fontSize: 14,
-                  refColor: dark ? "9AA8A0" : C.mute,
-                }),
-                {
-                  x: cx + 0.4,
-                  y: y + 2.3,
-                  w: cw - 0.8,
-                  h: extraH,
-                  fontSize: 14,
-                  color: dark ? "E8E2D6" : C.ink,
-                  lineSpacingMultiple: 1.08,
-                },
-              );
-            }
-            const dx = x + cw + 0.25;
-            K.circle(sl2, dx, y + ch / 2 - disc / 2, disc, C.paper, C.accent);
-            K.text(sl2, "vs", {
-              x: dx,
-              y: y + ch / 2 - disc / 2,
-              w: disc,
-              h: disc,
-              fontFace: SERIF,
-              italic: true,
-              fontSize: 20,
-              color: C.accent,
-              align: "center",
-              valign: "middle",
-            });
-          },
-        };
-        await stack(
-          sl,
-          [head(FULL.w), ...sub(FULL.w), grid, verdictBlock(K, s.note, FULL.w)],
-          FULL.x,
-        );
-        break;
-      }
-
-      case "timeline": {
-        const n = s.events.length;
-        const gap = 0.35;
-        const cw = (FULL.w - gap * (n - 1)) / n;
-        const dH = Math.max(
-          ...s.events.map((e) => textH(e.desc, 11.5, cw - 0.1, 1.25)),
-        );
-        const tl = {
-          h: 0.38 + 0.95 + 0.38 + dH,
-          draw: (sl2, x, y) => {
-            K.hline(sl2, x, y + 0.09, FULL.w, "A6B0A9", 1.25);
-            for (let k = 0; k < n; k++) {
-              const e = s.events[k];
-              const cx = x + k * (cw + gap);
-              K.circle(
-                sl2,
-                cx,
-                y,
-                0.18,
-                k === 1 ? C.accent : C.paper,
-                C.accent,
-              );
-              K.text(sl2, e.year, {
-                x: cx,
-                y: y + 0.32,
-                w: cw,
-                h: 0.95,
-                fontFace: SERIF,
-                fontSize: 54,
-                color: C.ink,
-                valign: "middle",
-              });
-              K.text(sl2, e.title, {
-                x: cx,
-                y: y + 1.3,
-                w: cw,
-                h: 0.32,
-                fontSize: 14,
-                bold: true,
-                color: C.ink,
-              });
-              K.text(sl2, runs(e.desc, { fontSize: 11.5 }), {
-                x: cx,
-                y: y + 1.66,
-                w: cw - 0.1,
-                h: dH,
-                fontSize: 11.5,
-                color: C.ink2,
-              });
-            }
-          },
-        };
-        const fw = (FULL.w - 0.6) / 2;
-        const fH = Math.max(...s.facts.map((f) => factsBlock(K, [f], fw).h));
-        const facts = {
-          h: 0.3 + fH,
-          draw: async (sl2, x, y) => {
-            K.hline(sl2, x, y, FULL.w);
-            for (let k = 0; k < s.facts.length; k++)
-              await factsBlock(K, [s.facts[k]], fw).draw(
-                sl2,
-                x + k * (fw + 0.6),
-                y + 0.3,
-              );
-          },
-        };
-        await stack(
-          sl,
-          [head(FULL.w), ...sub(FULL.w * 0.75), tl, facts],
-          FULL.x,
-          { gap: 0.24 },
-        );
-        break;
-      }
-
-      case "tiers": {
-        const L = EVEN;
-        await stack(
-          sl,
-          [head(L.lw), ...sub(L.lw), factsBlock(K, s.facts, L.lw)],
-          L.lx,
-        );
-        const x = L.rx;
-        const w = L.rw;
-        const opts = { titlePt: 20, descPt: 12.5 };
-        const hs = s.tiers.map((t) => Math.max(1.95, cardNeed(t, w, opts)));
-        const total = hs.reduce((a, b) => a + b, 0) + 0.3;
-        let y = TOP + (BOTTOM - TOP - total) / 2;
-        for (let k = 0; k < s.tiers.length; k++) {
-          await card(K, sl, s.tiers[k], x, y, w, hs[k], opts);
-          y += hs[k];
-          if (k < s.tiers.length - 1) {
-            K.circle(sl, x + w / 2 - 0.2, y - 0.05, 0.4, C.paper, C.rule);
-            await K.iconAt(
-              sl,
-              ArrowDown,
-              x + w / 2 - 0.1,
-              y + 0.05,
-              0.2,
-              C.accent,
-              2,
-            );
-            y += 0.3;
-          }
-        }
-        break;
-      }
-
-      case "money": {
-        const L = EVEN;
-        await stack(
-          sl,
-          [head(L.lw), ...sub(L.lw), factsBlock(K, s.facts, L.lw)],
-          L.lx,
-        );
-        const x = L.rx;
-        const w = L.rw;
-        const h = 4.1;
-        const y = TOP + (BOTTOM - TOP - h) / 2;
-        K.rrect(sl, x, y, w, h, { fill: C.ink, r: 0.2, shadow: true });
-        await K.iconAt(
-          sl,
-          Landmark,
-          x + 0.42,
-          y + 0.38,
-          0.26,
-          C.accentLight,
-          1.5,
-        );
-        K.label(sl, s.panelLabel, x + 0.8, y + 0.41, w - 1.2, C.accentLight);
-        K.hline(sl, x + 0.42, y + 0.95, w - 0.84, "3A524B");
-        const fw = (w - 0.84 - 0.3) / 2;
-        s.figures.forEach((f, k) => {
-          const fx = x + 0.42 + (k % 2) * (fw + 0.3);
-          const fy = y + 1.2 + Math.floor(k / 2) * 1.45;
-          K.text(sl, f.num, {
-            x: fx,
-            y: fy,
-            w: fw + 0.2,
-            h: 0.75,
-            fontFace: SERIF,
-            fontSize: 28,
-            color: k < 2 ? C.accentLight : C.paper,
-            valign: "middle",
-          });
-          K.text(sl, runs(f.label, { fontSize: 11, refColor: "9AA8A0" }), {
-            x: fx,
-            y: fy + 0.78,
-            w: fw,
-            h: 0.5,
-            fontSize: 11,
-            color: "B9BFB8",
-          });
-        });
-        break;
-      }
-
-      case "table": {
-        const colW = [2.25, 2.95, 3.25, FULL.w - 2.25 - 2.95 - 3.25];
-        const rows = [
-          tableHead.map((h, k) => ({
-            text:
-              k === 0
-                ? h
-                : [
-                    {
-                      text: ` ${COUNTRIES[k - 1].code} `,
-                      options: {
-                        color: C.white,
-                        bold: true,
-                        fontSize: 8,
-                        highlight: C.accent,
-                      },
-                    },
-                    { text: "  " + h, options: { bold: true, color: C.paper } },
-                  ],
-            options: {
-              fill: { color: C.ink },
-              color: C.paper,
-              bold: true,
-              fontSize: 11,
-            },
-          })),
-          ...tableRows.map((r, ri) =>
-            r.map((cell, k) => ({
-              text: k === 0 ? cell : runs(cell, { fontSize: 11 }),
-              options: {
-                bold: k === 0,
-                fontSize: 11,
-                color: C.ink,
-                fill: { color: ri % 2 ? "F1EBE1" : "F7F3EC" },
-              },
-            })),
-          ),
-        ];
-        const tbl = {
-          h: 3.7,
-          draw: (sl2, x, y) =>
-            sl2.addTable(rows, {
-              x,
-              y,
-              w: FULL.w,
-              colW,
-              fontFace: SANS,
-              fontSize: 11,
-              color: C.ink,
-              valign: "top",
-              border: { type: "solid", pt: 0.75, color: C.rule },
-              margin: [0.06, 0.1, 0.06, 0.1],
-              rowH: 0.36,
-            }),
-        };
-        await stack(sl, [head(FULL.w), ...sub(FULL.w), tbl], FULL.x);
-        break;
-      }
-
-      case "compare": {
-        const gap = 0.3;
-        const cw = (FULL.w - 2 * gap) / 3;
-        const dH = Math.max(
-          ...s.countries.map((c) => textH(c.desc, 13, cw - 0.6, 1.3)),
-        );
-        const ch = 0.3 + 0.45 + 0.2 + dH + 0.3;
-        const cards = {
-          h: ch,
-          draw: (sl2, x, y) => {
-            s.countries.forEach((c, k) => {
-              const dark = k === 2;
-              const cx = x + k * (cw + gap);
-              K.rrect(sl2, cx, y, cw, ch, {
-                fill: dark ? C.ink : C.card,
-                line: dark ? C.ink : C.rule,
-              });
-              K.rrect(sl2, cx + 0.3, y + 0.38, 0.38, 0.22, {
-                fill: dark ? C.accent : C.ink,
-                r: 0.04,
-              });
-              K.text(sl2, c.code, {
-                x: cx + 0.3,
-                y: y + 0.38,
-                w: 0.38,
-                h: 0.22,
-                fontSize: 7.5,
-                bold: true,
-                color: C.paper,
-                align: "center",
-                valign: "middle",
-              });
-              K.text(sl2, c.name, {
-                x: cx + 0.8,
-                y: y + 0.27,
-                w: cw - 2.6,
-                h: 0.45,
-                fontFace: SERIF,
-                fontSize: 22,
-                color: dark ? C.paper : C.ink,
-                valign: "middle",
-              });
-              K.text(sl2, c.pill, {
-                x: cx + cw - 2.0,
-                y: y + 0.38,
-                w: 1.7,
-                h: 0.22,
-                fontSize: 7.5,
-                bold: true,
-                color: dark ? C.accentLight : C.accent,
-                align: "right",
-                charSpacing: 1,
-                valign: "middle",
-              });
-              K.text(
-                sl2,
-                runs(c.desc, {
-                  fontSize: 13,
-                  refColor: dark ? "9AA8A0" : C.mute,
-                }),
-                {
-                  x: cx + 0.3,
-                  y: y + 0.95,
-                  w: cw - 0.6,
-                  h: dH,
-                  fontSize: 13,
-                  color: dark ? "E8E2D6" : C.ink,
-                },
-              );
-            });
-          },
-        };
-        const pH = Math.max(...s.points.map((p) => textH(p.text, 13, cw, 1.3)));
-        const points = {
-          h: 0.3 + 0.3 + pH,
-          draw: async (sl2, x, y) => {
-            K.hline(sl2, x, y, FULL.w, C.ink, 1.25);
-            for (let k = 0; k < s.points.length; k++) {
-              const p = s.points[k];
-              const cx = x + k * (cw + gap);
-              await K.iconAt(sl2, p.icon, cx, y + 0.3, 0.22, C.accent, 1.8);
-              K.label(sl2, p.bold, cx + 0.32, y + 0.32, cw - 0.4);
-              K.text(sl2, runs(p.text, { fontSize: 13 }), {
-                x: cx,
-                y: y + 0.62,
-                w: cw,
-                h: pH,
-                fontSize: 13,
-                color: C.ink,
-              });
-            }
-          },
-        };
-        await stack(
-          sl,
-          [head(FULL.w), ...sub(FULL.w * 0.75), cards, points],
-          FULL.x,
-          { gap: 0.3 },
-        );
-        break;
-      }
-
-      case "lessons": {
-        const L = EVEN;
-        const rows = s.items.map((it) => ({
-          it,
-          h: 0.45 + textH(it.text, 13, L.lw - 0.95, 1.3) + 0.3,
-        }));
-        const list = {
-          h: rows.reduce((a, r) => a + r.h, 0),
-          draw: (sl2, x, y) => {
-            let yy = y;
-            rows.forEach(({ it, h }, k) => {
-              K.text(sl2, String(k + 1), {
-                x,
-                y: yy + 0.1,
-                w: 0.7,
-                h: 0.85,
-                fontFace: SERIF,
-                fontSize: 52,
-                color: C.accent,
-              });
-              K.text(sl2, it.bold, {
-                x: x + 0.85,
-                y: yy + 0.12,
-                w: L.lw - 0.9,
-                h: 0.4,
-                fontFace: SERIF,
-                fontSize: 21,
-                color: C.ink,
-              });
-              K.text(sl2, runs(it.text, { fontSize: 13 }), {
-                x: x + 0.85,
-                y: yy + 0.55,
-                w: L.lw - 0.9,
-                h: h - 0.6,
-                fontSize: 13,
-                color: C.ink2,
-              });
-              yy += h;
-              if (k < rows.length - 1) K.hline(sl2, x, yy, L.lw);
-            });
-          },
-        };
-        await stack(sl, [head(L.lw), ...sub(L.lw), list], L.lx);
-        const x = L.rx;
-        const w = L.rw;
-        const ah = 1.08;
-        const h = 0.85 + s.actors.length * ah + 0.15;
-        let y = TOP + (BOTTOM - TOP - h) / 2;
-        K.rrect(sl, x, y, w, h, { fill: C.ink, r: 0.2, shadow: true });
-        K.label(
-          sl,
-          "Хэн юу хийх вэ · санал",
-          x + 0.42,
-          y + 0.4,
-          w - 0.84,
-          C.accentLight,
-        );
-        y += 0.85;
-        for (const a of s.actors) {
-          K.hline(sl, x + 0.42, y, w - 0.84, "3A524B");
-          await K.iconDisc(sl, a.icon, x + 0.42, y + 0.22, 0.62, {
-            bg: "2C4640",
-            fg: C.accentLight,
-          });
-          K.text(sl, a.title, {
-            x: x + 1.25,
-            y: y + 0.16,
-            w: w - 1.65,
-            h: 0.38,
-            fontFace: SERIF,
-            fontSize: 19,
-            color: C.paper,
-          });
-          K.text(sl, a.desc, {
-            x: x + 1.25,
-            y: y + 0.54,
-            w: w - 1.65,
-            h: 0.45,
-            fontSize: 11.5,
-            color: "C9D1CB",
-          });
-          y += ah;
-        }
-        break;
-      }
-
-      case "refs": {
-        const cw = (FULL.w - 0.5) / 2;
-        const half = Math.ceil(referencesList.length / 2);
-        const list = {
-          h: half * 0.4,
-          draw: (sl2, x, y) => {
-            referencesList.forEach((r, k) => {
-              const cx = x + (k < half ? 0 : cw + 0.5);
-              const cy = y + (k % half) * 0.4;
-              K.text(sl2, r.id, {
-                x: cx,
-                y: cy,
-                w: 0.45,
-                h: 0.4,
-                fontSize: 9.5,
-                bold: true,
-                color: C.accent,
-                valign: "middle",
-              });
-              K.text(
-                sl2,
-                [
-                  {
-                    text: r.title,
-                    options: {
-                      hyperlink: { url: r.url, tooltip: r.url },
-                      color: C.ink,
-                    },
-                  },
-                ],
-                {
-                  x: cx + 0.5,
-                  y: cy,
-                  w: cw - 0.5,
-                  h: 0.4,
-                  fontSize: 10.5,
-                  color: C.ink,
-                  valign: "middle",
-                },
-              );
-              K.hline(sl2, cx, cy + 0.4, cw);
-            });
-          },
-        };
-        await stack(sl, [head(FULL.w), ...sub(FULL.w), list], FULL.x);
-        break;
-      }
-    }
-  }
-  return pres;
-}
-
-/* ------------------------------------------------------------------ */
 
 fs.mkdirSync(OUT, { recursive: true });
-for (const [name, build] of [
-  ["biydalt2", buildDeck2],
-  ["biydalt3", buildDeck3],
-]) {
-  const pres = await build();
-  const file = path.join(OUT, `${name}.pptx`);
-  await pres.writeFile({ fileName: file });
-  // Холбоосын өнгийг (theme hlink) цэнхэр биш, илтгэлийн өнгөөр
-  const zip = await JSZip.loadAsync(fs.readFileSync(file));
-  const tp = "ppt/theme/theme1.xml";
-  const theme = (await zip.file(tp).async("string"))
-    .replace(
-      /<a:hlink>[\s\S]*?<\/a:hlink>/,
-      `<a:hlink><a:srgbClr val="${C.ink}"/></a:hlink>`,
-    )
-    .replace(
-      /<a:folHlink>[\s\S]*?<\/a:folHlink>/,
-      `<a:folHlink><a:srgbClr val="${C.accent}"/></a:folHlink>`,
-    );
-  zip.file(tp, theme);
-  // ZIP доторх хавтасны бичлэгийг арилгана (OneDrive/Google Drive-д нээгдэхгүй байх асуудлаас сэргийлж)
-  for (const name of Object.keys(zip.files))
-    if (zip.files[name].dir) delete zip.files[name];
-  fs.writeFileSync(
-    file,
-    await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }),
-  );
-  console.log(
-    "✓",
-    path.relative(ROOT, file),
-    (fs.statSync(file).size / 1e6).toFixed(1) + " MB",
-  );
+const pres = await build();
+const file = path.join(OUT, `${FILE}.pptx`);
+await pres.writeFile({ fileName: file });
+
+const zip = await JSZip.loadAsync(fs.readFileSync(file));
+// Холбоосын өнгийг илтгэлийн өнгөөр
+const tp = "ppt/theme/theme1.xml";
+zip.file(
+  tp,
+  (await zip.file(tp).async("string"))
+    .replace(/<a:hlink>[\s\S]*?<\/a:hlink>/, `<a:hlink><a:srgbClr val="${C.ink}"/></a:hlink>`)
+    .replace(/<a:folHlink>[\s\S]*?<\/a:folHlink>/, `<a:folHlink><a:srgbClr val="${C.accent}"/></a:folHlink>`),
+);
+// Шилжилт + анимэйшн
+for (const name of Object.keys(zip.files)) {
+  if (/^ppt\/slides\/slide\d+\.xml$/.test(name)) zip.file(name, animateSlideXml(await zip.file(name).async("string")));
 }
+// ZIP доторх хавтасны бичлэгийг арилгана (OneDrive/Google Drive-д нээгдэхгүй байх асуудлаас сэргийлж)
+for (const name of Object.keys(zip.files)) if (zip.files[name].dir) delete zip.files[name];
+fs.writeFileSync(file, await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
+console.log("✓", path.relative(ROOT, file), (fs.statSync(file).size / 1e6).toFixed(1) + " MB");

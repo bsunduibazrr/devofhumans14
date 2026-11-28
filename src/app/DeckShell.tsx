@@ -7,13 +7,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import Link from "next/link";
 import { Download } from "lucide-react";
 import { initHourglass, SlideState } from "./hourglass";
 import { deckCss } from "./deckCss";
 
 type Props = {
-  deck: "02" | "03";
+  brand: string; // дээд мөрийн гол нэр
   names: string[]; // слайд бүрийн богино нэр (хөшиг, тоолуур)
   brandSub: (i: number) => string; // дээд мөрийн дэд нэр
   poseFor: (i: number) => SlideState;
@@ -23,9 +22,31 @@ type Props = {
   className?: string;
 };
 
-/** Хоёр илтгэлийн нийтлэг хүрээ: 3D цаг, хөшигтэй шилжилт, удирдлага, PPTX татах товч. */
+/** Тоог 0-ээс эцсийн утга хүртэл өсгөж харуулна ("2,368", "1,000+", "17"). Он (2004 гэх мэт) тоологдохгүй. */
+function countUp(el: HTMLElement) {
+  const target = el.dataset.count ?? "";
+  const m = /^(\d{1,3}(?:,\d{3})+|\d+)(\+?)$/.exec(target);
+  if (!m) return;
+  const value = Number(m[1].replace(/,/g, ""));
+  if (!m[1].includes(",") && value >= 1900) return;
+  const comma = m[1].includes(",");
+  const dur = 1300;
+  const t0 = performance.now();
+  const fmt = (n: number) =>
+    (comma ? n.toLocaleString("en-US") : String(n)) + m[2];
+  const tick = (t: number) => {
+    const k = Math.min(1, (t - t0) / dur);
+    const e = 1 - Math.pow(1 - k, 4);
+    el.textContent = fmt(Math.round(value * e));
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  el.textContent = fmt(0);
+  requestAnimationFrame(tick);
+}
+
+/** Илтгэлийн хүрээ: 3D цаг, хөшигтэй шилжилт, удирдлага, PPTX татах товч. */
 export default function DeckShell({
-  deck,
+  brand,
   names,
   brandSub,
   poseFor,
@@ -183,6 +204,29 @@ export default function DeckShell({
     }
   }, [index, count]);
 
+  // URL-ийн #N-ээр слайд руу шууд очих, солигдох бүрт #N-г шинэчлэх
+  useEffect(() => {
+    const n = parseInt(window.location.hash.slice(1), 10);
+    if (n >= 1 && n <= count) setIndex(n - 1);
+  }, [count]);
+  useEffect(() => {
+    window.history.replaceState(null, "", `#${index + 1}`);
+  }, [index]);
+
+  // Идэвхтэй слайдын тоонуудыг өсгөнө
+  useEffect(() => {
+    const root = slideContainerRef.current?.children[index] as
+      | HTMLElement
+      | undefined;
+    if (!root) return;
+    const els = Array.from(root.querySelectorAll<HTMLElement>("[data-count]"));
+    els.forEach((el) => (el.textContent = el.dataset.count ?? ""));
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+      return;
+    const id = window.setTimeout(() => els.forEach(countUp), 650);
+    return () => window.clearTimeout(id);
+  }, [index]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (["ArrowRight", "Space", "PageDown"].includes(e.code)) {
@@ -214,6 +258,11 @@ export default function DeckShell({
   return (
     <div
       className={`slides-wrapper b3 ${className ?? ""}`}
+      onMouseMove={(e) => {
+        const el = e.currentTarget;
+        el.style.setProperty("--mx", String(e.clientX / window.innerWidth - 0.5));
+        el.style.setProperty("--my", String(e.clientY / window.innerHeight - 0.5));
+      }}
       onTouchStart={(e) => {
         touchStartX.current = e.changedTouches[0].clientX;
       }}
@@ -244,25 +293,11 @@ export default function DeckShell({
 
       <header className="chrome top">
         <div className="chrome-brand">
-          <b style={{ color: "var(--accent)" }}>БИЕ ДААЛТ {deck}</b>
+          <b style={{ color: "var(--accent)" }}>{brand}</b>
           <span>·</span>
           <span>{brandSub(index)}</span>
         </div>
         <div className="deck-right">
-          <div className="deck-nav-pills">
-            <Link
-              href="/"
-              className={`deck-pill ${deck === "02" ? "active" : ""}`}
-            >
-              БИЕ ДААЛТ 2
-            </Link>
-            <Link
-              href="/biydalt3"
-              className={`deck-pill ${deck === "03" ? "active" : ""}`}
-            >
-              БИЕ ДААЛТ 3
-            </Link>
-          </div>
           <a
             className="deck-dl"
             href={pptx}
