@@ -293,9 +293,6 @@ function Case({ s }: { s: CaseSlide }) {
           />
           <p>{s.insight}</p>
         </div>
-        <p className="sl-src rv" style={d(9)}>
-          Эх сурвалж: {s.src}
-        </p>
       </div>
     </div>
   );
