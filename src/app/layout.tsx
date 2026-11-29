@@ -3,8 +3,8 @@ import Script from "next/script";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "biydalt23",
-  description: "biydalt23",
+  title: "sem14",
+  description: "sem14",
 };
 
 export default function RootLayout({
