@@ -74,12 +74,16 @@ function titleRuns(html, o = {}) {
   let last = 0;
   let m;
   while ((m = re.exec(html))) {
-    if (m.index > last) out.push({ text: html.slice(last, m.index), options: { ...o } });
+    if (m.index > last)
+      out.push({ text: html.slice(last, m.index), options: { ...o } });
     out.push({ text: m[1], options: { ...o, italic: true, color: C.accent } });
     last = re.lastIndex;
   }
-  if (last < html.length) out.push({ text: html.slice(last), options: { ...o } });
-  return out.map((r) => ({ ...r, text: r.text.replace(/\s+/g, " ") })).filter((r) => r.text.length);
+  if (last < html.length)
+    out.push({ text: html.slice(last), options: { ...o } });
+  return out
+    .map((r) => ({ ...r, text: r.text.replace(/\s+/g, " ") }))
+    .filter((r) => r.text.length);
 }
 const plainTitle = (html) =>
   clean(html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, ""));
@@ -92,8 +96,13 @@ const iconCache = new Map();
 async function icon(Comp, color, sw = 1.7) {
   const key = `${Comp.displayName}-${color}-${sw}`;
   if (iconCache.has(key)) return iconCache.get(key);
-  const svg = renderToStaticMarkup(createElement(Comp, { size: 256, color: "#" + color, strokeWidth: sw }));
-  const buf = await sharp(Buffer.from(svg), { density: 300 }).resize(256, 256).png().toBuffer();
+  const svg = renderToStaticMarkup(
+    createElement(Comp, { size: 256, color: "#" + color, strokeWidth: sw }),
+  );
+  const buf = await sharp(Buffer.from(svg), { density: 300 })
+    .resize(256, 256)
+    .png()
+    .toBuffer();
   const data = "image/png;base64," + buf.toString("base64");
   iconCache.set(key, data);
   return data;
@@ -101,7 +110,12 @@ async function icon(Comp, color, sw = 1.7) {
 
 const DPI = 170;
 /** Зургийг хүрээнд тааруулж тайрч, градиент, бөөрөнхий булан, (сонголтоор) хүрээ нэмнэ. PNG (тунгалаг булан). */
-async function photo(src, w, h, { radius = 0.22, grad = 0.6, border = 0, circle = false } = {}) {
+async function photo(
+  src,
+  w,
+  h,
+  { radius = 0.22, grad = 0.6, border = 0, circle = false } = {},
+) {
   const pw = Math.round(w * DPI);
   const ph = Math.round(h * DPI);
   const r = circle ? pw / 2 : Math.round(radius * DPI);
@@ -115,29 +129,53 @@ async function photo(src, w, h, { radius = 0.22, grad = 0.6, border = 0, circle 
   );
   let img = await sharp(file)
     .resize(pw - 2 * b, ph - 2 * b, { fit: "cover", position: "attention" })
-    .composite(grad ? [{ input: await sharp(overlay).resize(pw - 2 * b, ph - 2 * b).toBuffer() }] : [])
+    .composite(
+      grad
+        ? [
+            {
+              input: await sharp(overlay)
+                .resize(pw - 2 * b, ph - 2 * b)
+                .toBuffer(),
+            },
+          ]
+        : [],
+    )
     .toBuffer();
   if (b)
     img = await sharp(img)
-      .extend({ top: b, bottom: b, left: b, right: b, background: "#" + C.paper })
+      .extend({
+        top: b,
+        bottom: b,
+        left: b,
+        right: b,
+        background: "#" + C.paper,
+      })
       .toBuffer();
-  const rounded = await sharp(img).composite([{ input: mask, blend: "dest-in" }]).png().toBuffer();
+  const rounded = await sharp(img)
+    .composite([{ input: mask, blend: "dest-in" }])
+    .png()
+    .toBuffer();
   // булангуудыг дэвсгэрийн өнгөөр дүүргэж JPEG болгоно (файлын хэмжээ бага)
-  const flat = await sharp({ create: { width: pw, height: ph, channels: 3, background: "#" + C.paper } })
+  const flat = await sharp({
+    create: { width: pw, height: ph, channels: 3, background: "#" + C.paper },
+  })
     .composite([{ input: rounded }])
     .jpeg({ quality: 84, mozjpeg: true })
     .toBuffer();
   return "image/jpeg;base64," + flat.toString("base64");
 }
 
-const bgData = (name) => "image/jpeg;base64," + fs.readFileSync(path.join(ASSETS, name)).toString("base64");
+const bgData = (name) =>
+  "image/jpeg;base64," +
+  fs.readFileSync(path.join(ASSETS, name)).toString("base64");
 
 /* ------------------------------------------------------------------ */
 /* Drawing kit. `g` = анимэйшний бүлэг (0,1,2…): objectName-д бичигдэнэ  */
 /* ------------------------------------------------------------------ */
 
 let UID = 0;
-const nm = (g, fx = "rise") => (g === undefined ? undefined : `g${g}_${fx}_${++UID}`);
+const nm = (g, fx = "rise") =>
+  g === undefined ? undefined : `g${g}_${fx}_${++UID}`;
 
 function makeKit(pres) {
   const S = pres.shapes;
@@ -151,38 +189,132 @@ function makeKit(pres) {
       objectName: nm(g, fx),
       ...o,
     });
-  const rrect = (sl, x, y, w, h, { fill = C.card, line, lineW = 0.75, r = 0.16, transparency, shadow, g, fx } = {}) =>
+  const rrect = (
+    sl,
+    x,
+    y,
+    w,
+    h,
+    {
+      fill = C.card,
+      line,
+      lineW = 0.75,
+      r = 0.16,
+      transparency,
+      shadow,
+      g,
+      fx,
+    } = {},
+  ) =>
     sl.addShape(S.ROUNDED_RECTANGLE, {
-      x, y, w, h,
+      x,
+      y,
+      w,
+      h,
       rectRadius: r,
       objectName: nm(g, fx),
-      fill: fill ? { color: fill, transparency: transparency ?? 0 } : { type: "none" },
+      fill: fill
+        ? { color: fill, transparency: transparency ?? 0 }
+        : { type: "none" },
       line: line ? { color: line, width: lineW } : { type: "none" },
-      shadow: shadow ? { type: "outer", color: C.ink, opacity: 0.3, blur: 20, offset: 8, angle: 90 } : undefined,
+      shadow: shadow
+        ? {
+            type: "outer",
+            color: C.ink,
+            opacity: 0.3,
+            blur: 20,
+            offset: 8,
+            angle: 90,
+          }
+        : undefined,
     });
   const circle = (sl, x, y, d, fill, { line, g, fx, shadow } = {}) =>
     sl.addShape(S.OVAL, {
-      x, y, w: d, h: d,
+      x,
+      y,
+      w: d,
+      h: d,
       objectName: nm(g, fx),
       fill: fill ? { color: fill } : { type: "none" },
       line: line ? { color: line, width: 1 } : { type: "none" },
-      shadow: shadow ? { type: "outer", color: C.accent, opacity: 0.35, blur: 14, offset: 5, angle: 90 } : undefined,
+      shadow: shadow
+        ? {
+            type: "outer",
+            color: C.accent,
+            opacity: 0.35,
+            blur: 14,
+            offset: 5,
+            angle: 90,
+          }
+        : undefined,
     });
   const hline = (sl, x, y, w, color = C.rule, width = 0.75, g) =>
-    sl.addShape(S.LINE, { x, y, w, h: 0, line: { color, width }, objectName: nm(g) });
+    sl.addShape(S.LINE, {
+      x,
+      y,
+      w,
+      h: 0,
+      line: { color, width },
+      objectName: nm(g),
+    });
   const image = (sl, data, x, y, w, h, { g, fx = "fade", rotate } = {}) =>
     sl.addImage({ data, x, y, w, h, rotate, objectName: nm(g, fx) });
-  const iconAt = async (sl, Comp, x, y, s, color = C.accent, { g, sw = 1.8, fx = "fade" } = {}) =>
-    sl.addImage({ data: await icon(Comp, color, sw), x, y, w: s, h: s, objectName: nm(g, fx) });
+  const iconAt = async (
+    sl,
+    Comp,
+    x,
+    y,
+    s,
+    color = C.accent,
+    { g, sw = 1.8, fx = "fade" } = {},
+  ) =>
+    sl.addImage({
+      data: await icon(Comp, color, sw),
+      x,
+      y,
+      w: s,
+      h: s,
+      objectName: nm(g, fx),
+    });
   /** дугуй/дөрвөлжин дотор icon (нэг бүлэгт) */
-  const iconDisc = async (sl, Comp, x, y, d, { bg = C.accentSoft, fg = C.accent, sw = 1.6, ratio = 0.5, square = false, g, line, shadow } = {}) => {
+  const iconDisc = async (
+    sl,
+    Comp,
+    x,
+    y,
+    d,
+    {
+      bg = C.accentSoft,
+      fg = C.accent,
+      sw = 1.6,
+      ratio = 0.5,
+      square = false,
+      g,
+      line,
+      shadow,
+    } = {},
+  ) => {
     if (square) rrect(sl, x, y, d, d, { fill: bg, r: d * 0.26, g, fx: "pop" });
     else circle(sl, x, y, d, bg, { line, g, fx: "pop", shadow });
     const s = d * ratio;
-    await iconAt(sl, Comp, x + (d - s) / 2, y + (d - s) / 2, s, fg, { g, sw, fx: "pop" });
+    await iconAt(sl, Comp, x + (d - s) / 2, y + (d - s) / 2, s, fg, {
+      g,
+      sw,
+      fx: "pop",
+    });
   };
   const label = (sl, t, x, y, w, color = C.accent, o = {}) =>
-    text(sl, clean(t).toUpperCase(), { x, y, w, h: 0.24, fontSize: 9, bold: true, color, charSpacing: 2, ...o });
+    text(sl, clean(t).toUpperCase(), {
+      x,
+      y,
+      w,
+      h: 0.24,
+      fontSize: 9,
+      bold: true,
+      color,
+      charSpacing: 2,
+      ...o,
+    });
   return { text, rrect, circle, hline, image, iconAt, iconDisc, label };
 }
 
@@ -196,7 +328,10 @@ function chrome(K, sl, i, n, sub, name) {
   K.text(
     sl,
     [
-      { text: D.DECK_TITLE.toUpperCase(), options: { bold: true, color: C.accent } },
+      {
+        text: D.DECK_TITLE.toUpperCase(),
+        options: { bold: true, color: C.accent },
+      },
       { text: "  ·  ", options: { color: C.mute } },
       { text: sub.toUpperCase(), options: { color: C.ink2 } },
     ],
@@ -224,7 +359,16 @@ async function rail(K, sl, x, y, topic, g = 0) {
     const done = i < topic;
     const d = on ? 0.42 : 0.32;
     const cy = y + (0.42 - d) / 2;
-    if (i > 0) K.hline(sl, cx - 0.16, y + 0.21, 0.16, done || on ? C.ink2 : C.rule, 0.75, g);
+    if (i > 0)
+      K.hline(
+        sl,
+        cx - 0.16,
+        y + 0.21,
+        0.16,
+        done || on ? C.ink2 : C.rule,
+        0.75,
+        g,
+      );
     await K.iconDisc(sl, D.TOPICS[i].icon, cx, cy, d, {
       bg: on ? C.accent : C.paper,
       fg: on ? C.white : done ? C.ink2 : C.mute,
@@ -242,13 +386,34 @@ async function rail(K, sl, x, y, topic, g = 0) {
 function title(K, sl, html, x, y, w, pt, g = 2, ls = 1.0, align = "left") {
   const lines = lineCount(plainTitle(html), pt, w, 0.5);
   const h = (lines * pt * 1.08 * ls) / 72 + 0.08;
-  K.text(sl, titleRuns(html), { x, y, w, h, fontFace: SERIF, fontSize: pt, color: C.ink, lineSpacingMultiple: ls, align, g });
+  K.text(sl, titleRuns(html), {
+    x,
+    y,
+    w,
+    h,
+    fontFace: SERIF,
+    fontSize: pt,
+    color: C.ink,
+    lineSpacingMultiple: ls,
+    align,
+    g,
+  });
   return h;
 }
 
 function italic(K, sl, t, x, y, w, pt, g, color = C.ink2) {
   const h = (lineCount(t, pt, w, 0.5) * pt * 1.3) / 72 + 0.06;
-  K.text(sl, t, { x, y, w, h, fontFace: SERIF, italic: true, fontSize: pt, color, g });
+  K.text(sl, t, {
+    x,
+    y,
+    w,
+    h,
+    fontFace: SERIF,
+    italic: true,
+    fontSize: pt,
+    color,
+    g,
+  });
   return h;
 }
 
@@ -264,8 +429,13 @@ async function coverSlide(K, sl, s) {
   const th = title(K, sl, s.title, x, 2.3, w, 46, 1, 0.95);
   const sh = italic(K, sl, s.sub, x, 2.3 + th + 0.15, 5.0, 17, 2);
   const hy = 2.3 + th + 0.15 + sh + 0.35;
-  await K.iconDisc(sl, ArrowRight, x, hy, 0.36, { bg: C.paper, fg: C.accent, line: C.rule, g: 3 });
-  K.label(sl, "Товчоор үргэлжлүүлнэ", x + 0.5, hy + 0.07, 3, C.mute, { g: 3 });
+  await K.iconDisc(sl, ArrowRight, x, hy, 0.36, {
+    bg: C.paper,
+    fg: C.accent,
+    line: C.rule,
+    g: 3,
+  });
+  K.label(sl, " ", x + 0.5, hy + 0.07, 3, C.mute, { g: 3 });
 
   // мозайк
   const mx = 6.65;
@@ -280,12 +450,43 @@ async function coverSlide(K, sl, s) {
     const col = i % 3;
     const row = Math.floor(i / 3);
     const tx = mx + col * (tw + gap);
-    const ty = my + row * (thh + gap) + (col === 1 ? 0.22 : 0) - (col === 1 ? 0 : 0.05);
+    const ty =
+      my + row * (thh + gap) + (col === 1 ? 0.22 : 0) - (col === 1 ? 0 : 0.05);
     const g = 4 + i;
-    K.image(sl, await photo(t.img, tw, thh, { radius: 0.18, grad: 0.85 }), tx, ty, tw, thh, { g, fx: "zoom" });
-    K.text(sl, nn(i), { x: tx + 0.16, y: ty + thh - 0.95, w: 1, h: 0.42, fontFace: SERIF, fontSize: 24, color: C.accentLight, g });
-    await K.iconDisc(sl, t.icon, tx + tw - 0.54, ty + thh - 0.92, 0.38, { bg: "3A5049", fg: C.paper, g });
-    K.text(sl, t.name, { x: tx + 0.16, y: ty + thh - 0.5, w: tw - 0.3, h: 0.34, fontFace: SERIF, fontSize: 14, color: C.paper, g });
+    K.image(
+      sl,
+      await photo(t.img, tw, thh, { radius: 0.18, grad: 0.85 }),
+      tx,
+      ty,
+      tw,
+      thh,
+      { g, fx: "zoom" },
+    );
+    K.text(sl, nn(i), {
+      x: tx + 0.16,
+      y: ty + thh - 0.95,
+      w: 1,
+      h: 0.42,
+      fontFace: SERIF,
+      fontSize: 24,
+      color: C.accentLight,
+      g,
+    });
+    await K.iconDisc(sl, t.icon, tx + tw - 0.54, ty + thh - 0.92, 0.38, {
+      bg: "3A5049",
+      fg: C.paper,
+      g,
+    });
+    K.text(sl, t.name, {
+      x: tx + 0.16,
+      y: ty + thh - 0.5,
+      w: tw - 0.3,
+      h: 0.34,
+      fontFace: SERIF,
+      fontSize: 14,
+      color: C.paper,
+      g,
+    });
   }
 }
 
@@ -294,9 +495,21 @@ async function ideaSlide(K, sl, s) {
   const x = MX;
   const w = 5.45;
   // ghost дугаар
-  K.text(sl, nn(s.topic), { x: x - 0.25, y: 0.9, w: 6, h: 3.6, fontFace: SERIF, fontSize: 250, color: C.ghost, g: 0, fx: "fade" });
+  K.text(sl, nn(s.topic), {
+    x: x - 0.25,
+    y: 0.9,
+    w: 6,
+    h: 3.6,
+    fontFace: SERIF,
+    fontSize: 250,
+    color: C.ghost,
+    g: 0,
+    fx: "fade",
+  });
   await rail(K, sl, x, 1.0, s.topic, 0);
-  K.label(sl, `Өөрөө сурсан · ${nn(s.topic)} / 06`, x, 1.68, w, C.accent, { g: 1 });
+  K.label(sl, `Өөрөө сурсан · ${nn(s.topic)} / 06`, x, 1.68, w, C.accent, {
+    g: 1,
+  });
   let y = 1.98;
   y += title(K, sl, s.title, x, y, w, 50, 2, 0.95) + 0.08;
   y += italic(K, sl, s.idea, x, y, w, 17, 3) + 0.22;
@@ -308,7 +521,14 @@ async function ideaSlide(K, sl, s) {
     const c = s.chips[i];
     const cx = x + i * (cw + 0.15);
     const g = 4 + i;
-    K.rrect(sl, cx, y, cw, ch, { fill: C.white, transparency: 35, line: C.rule, r: 0.14, g, fx: "pop" });
+    K.rrect(sl, cx, y, cw, ch, {
+      fill: C.white,
+      transparency: 35,
+      line: C.rule,
+      r: 0.14,
+      g,
+      fx: "pop",
+    });
     await K.iconDisc(sl, c.icon, cx + 0.16, y + 0.16, 0.52, {
       square: true,
       bg: i === 1 ? C.accent : C.ink,
@@ -316,33 +536,99 @@ async function ideaSlide(K, sl, s) {
       ratio: 0.52,
       g,
     });
-    K.text(sl, c.text, { x: cx + 0.16, y: y + 0.78, w: cw - 0.28, h: 0.5, fontSize: 11.5, bold: true, color: C.ink, g, fx: "pop" });
+    K.text(sl, c.text, {
+      x: cx + 0.16,
+      y: y + 0.78,
+      w: cw - 0.28,
+      h: 0.5,
+      fontSize: 11.5,
+      bold: true,
+      color: C.ink,
+      g,
+      fx: "pop",
+    });
   }
   y += ch + 0.25;
 
   // жишээ
-  const eh = 0.3 + (lineCount(s.example, 13, w - 0.85, 0.52) * 13 * 1.3) / 72 + 0.2;
+  const eh =
+    0.3 + (lineCount(s.example, 13, w - 0.85, 0.52) * 13 * 1.3) / 72 + 0.2;
   K.rrect(sl, x, y, w, eh, { fill: C.accentSoft, r: 0.1, g: 8 });
   K.rrect(sl, x, y, 0.05, eh, { fill: C.accent, r: 0, g: 8 });
   await K.iconAt(sl, Quote, x + 0.22, y + 0.18, 0.3, C.accent, { g: 8 });
   K.label(sl, "Жишээ", x + 0.66, y + 0.16, 2, C.accent, { g: 8, fontSize: 8 });
-  K.text(sl, s.example, { x: x + 0.66, y: y + 0.42, w: w - 0.85, h: eh - 0.5, fontSize: 13, color: C.ink, g: 8 });
+  K.text(sl, s.example, {
+    x: x + 0.66,
+    y: y + 0.42,
+    w: w - 0.85,
+    h: eh - 0.5,
+    fontSize: 13,
+    color: C.ink,
+    g: 8,
+  });
 
   // зураг
   const px = 6.75;
   const pw = W - MX - px;
   const py = 0.9;
   const ph = 5.8;
-  K.image(sl, await photo(s.photo.src, pw, ph), px, py, pw, ph, { g: 0, fx: "wipe" });
-  K.rrect(sl, px + 0.2, py + 0.2, 0.25 + s.photo.badge.length * 0.085, 0.32, { fill: C.ink, transparency: 18, r: 0.16, g: 1 });
-  K.text(sl, s.photo.badge, { x: px + 0.2, y: py + 0.2, w: 0.25 + s.photo.badge.length * 0.085, h: 0.32, fontSize: 8, bold: true, color: C.paper, align: "center", valign: "middle", charSpacing: 1.5, g: 1 });
-  K.text(sl, s.photo.credit, { x: px + pw - 4.2, y: py + ph - 0.32, w: 4.0, h: 0.2, fontSize: 7, color: "E8E2D8", align: "right", g: 1 });
+  K.image(sl, await photo(s.photo.src, pw, ph), px, py, pw, ph, {
+    g: 0,
+    fx: "wipe",
+  });
+  K.rrect(sl, px + 0.2, py + 0.2, 0.25 + s.photo.badge.length * 0.085, 0.32, {
+    fill: C.ink,
+    transparency: 18,
+    r: 0.16,
+    g: 1,
+  });
+  K.text(sl, s.photo.badge, {
+    x: px + 0.2,
+    y: py + 0.2,
+    w: 0.25 + s.photo.badge.length * 0.085,
+    h: 0.32,
+    fontSize: 8,
+    bold: true,
+    color: C.paper,
+    align: "center",
+    valign: "middle",
+    charSpacing: 1.5,
+    g: 1,
+  });
+  K.text(sl, s.photo.credit, {
+    x: px + pw - 4.2,
+    y: py + ph - 0.32,
+    w: 4.0,
+    h: 0.2,
+    fontSize: 7,
+    color: "E8E2D8",
+    align: "right",
+    g: 1,
+  });
   if (s.inset) {
     const iw = 2.15;
     const ih = 1.62;
-    K.image(sl, await photo(s.inset.src, iw, ih, { radius: 0.16, grad: 0.4, border: 0.06 }), px - 0.45, py + ph - ih - 0.15, iw, ih, { g: 9, fx: "zoom", rotate: -5 });
+    K.image(
+      sl,
+      await photo(s.inset.src, iw, ih, {
+        radius: 0.16,
+        grad: 0.4,
+        border: 0.06,
+      }),
+      px - 0.45,
+      py + ph - ih - 0.15,
+      iw,
+      ih,
+      { g: 9, fx: "zoom", rotate: -5 },
+    );
   }
-  await K.iconDisc(sl, t.icon, px + pw - 0.55, py - 0.22, 0.8, { bg: C.accent, fg: C.white, ratio: 0.46, g: 9, shadow: true });
+  await K.iconDisc(sl, t.icon, px + pw - 0.55, py - 0.22, 0.8, {
+    bg: C.accent,
+    fg: C.white,
+    ratio: 0.46,
+    g: 9,
+    shadow: true,
+  });
 }
 
 async function caseSlide(K, sl, s) {
@@ -351,11 +637,40 @@ async function caseSlide(K, sl, s) {
   const pw = 5.65;
   const py = 0.9;
   const ph = 5.8;
-  K.image(sl, await photo(s.photo.src, pw, ph), px, py, pw, ph, { g: 0, fx: "wipe" });
+  K.image(sl, await photo(s.photo.src, pw, ph), px, py, pw, ph, {
+    g: 0,
+    fx: "wipe",
+  });
   const bw = 0.25 + s.photo.badge.length * 0.085;
-  K.rrect(sl, px + 0.2, py + 0.2, bw, 0.32, { fill: C.ink, transparency: 18, r: 0.16, g: 1 });
-  K.text(sl, s.photo.badge, { x: px + 0.2, y: py + 0.2, w: bw, h: 0.32, fontSize: 8, bold: true, color: C.paper, align: "center", valign: "middle", charSpacing: 1.5, g: 1 });
-  K.text(sl, s.photo.credit, { x: px + pw - 4.2, y: py + ph - 0.32, w: 4.0, h: 0.2, fontSize: 7, color: "E8E2D8", align: "right", g: 1 });
+  K.rrect(sl, px + 0.2, py + 0.2, bw, 0.32, {
+    fill: C.ink,
+    transparency: 18,
+    r: 0.16,
+    g: 1,
+  });
+  K.text(sl, s.photo.badge, {
+    x: px + 0.2,
+    y: py + 0.2,
+    w: bw,
+    h: 0.32,
+    fontSize: 8,
+    bold: true,
+    color: C.paper,
+    align: "center",
+    valign: "middle",
+    charSpacing: 1.5,
+    g: 1,
+  });
+  K.text(sl, s.photo.credit, {
+    x: px + pw - 4.2,
+    y: py + ph - 0.32,
+    w: 4.0,
+    h: 0.2,
+    fontSize: 7,
+    color: "E8E2D8",
+    align: "right",
+    g: 1,
+  });
 
   // текст (баруун)
   const x = 6.95;
@@ -366,9 +681,24 @@ async function caseSlide(K, sl, s) {
   let wx = x;
   for (const it of s.where) {
     const ww = 0.5 + it.text.length * 0.075;
-    K.rrect(sl, wx, 1.92, ww, 0.34, { fill: C.white, transparency: 40, line: C.rule, r: 0.17, g: 2 });
+    K.rrect(sl, wx, 1.92, ww, 0.34, {
+      fill: C.white,
+      transparency: 40,
+      line: C.rule,
+      r: 0.17,
+      g: 2,
+    });
     await K.iconAt(sl, it.icon, wx + 0.12, 2.0, 0.18, C.accent, { g: 2 });
-    K.text(sl, it.text, { x: wx + 0.36, y: 1.92, w: ww - 0.4, h: 0.34, fontSize: 10, color: C.ink2, valign: "middle", g: 2 });
+    K.text(sl, it.text, {
+      x: wx + 0.36,
+      y: 1.92,
+      w: ww - 0.4,
+      h: 0.34,
+      fontSize: 10,
+      color: C.ink2,
+      valign: "middle",
+      g: 2,
+    });
     wx += ww + 0.1;
   }
   let y = 2.42;
@@ -383,25 +713,79 @@ async function caseSlide(K, sl, s) {
     K.hline(sl, sx, y, sw, C.ink, 1.25, g);
     await K.iconAt(sl, st.icon, sx, y + 0.16, 0.28, C.accent, { g });
     const npt = st.num.length > 5 ? 34 : 42;
-    K.text(sl, st.num, { x: sx, y: y + 0.5, w: sw + 0.1, h: 0.72, fontFace: SERIF, fontSize: npt, color: C.ink, valign: "bottom", g });
-    K.text(sl, st.label, { x: sx, y: y + 1.28, w: sw, h: 0.5, fontSize: 10.5, color: C.ink2, g });
+    K.text(sl, st.num, {
+      x: sx,
+      y: y + 0.5,
+      w: sw + 0.1,
+      h: 0.72,
+      fontFace: SERIF,
+      fontSize: npt,
+      color: C.ink,
+      valign: "bottom",
+      g,
+    });
+    K.text(sl, st.label, {
+      x: sx,
+      y: y + 1.28,
+      w: sw,
+      h: 0.5,
+      fontSize: 10.5,
+      color: C.ink2,
+      g,
+    });
   }
   y += 1.95;
 
   // дүгнэлт
-  const ih = Math.max(0.85, (lineCount(s.insight, 15, w - 1.05, 0.5) * 15 * 1.25) / 72 + 0.4);
+  const ih = Math.max(
+    0.85,
+    (lineCount(s.insight, 15, w - 1.05, 0.5) * 15 * 1.25) / 72 + 0.4,
+  );
   K.rrect(sl, x, y, w, ih, { fill: C.ink, r: 0.14, shadow: true, g: 8 });
-  await K.iconDisc(sl, Lightbulb, x + 0.2, y + (ih - 0.5) / 2, 0.5, { bg: "34493F", fg: C.accentLight, g: 8 });
-  K.text(sl, s.insight, { x: x + 0.88, y: y + 0.1, w: w - 1.05, h: ih - 0.2, fontFace: SERIF, fontSize: 15, color: C.paper, valign: "middle", g: 8 });
+  await K.iconDisc(sl, Lightbulb, x + 0.2, y + (ih - 0.5) / 2, 0.5, {
+    bg: "34493F",
+    fg: C.accentLight,
+    g: 8,
+  });
+  K.text(sl, s.insight, {
+    x: x + 0.88,
+    y: y + 0.1,
+    w: w - 1.05,
+    h: ih - 0.2,
+    fontFace: SERIF,
+    fontSize: 15,
+    color: C.paper,
+    valign: "middle",
+    g: 8,
+  });
   y += ih + 0.2;
-  K.text(sl, "Эх сурвалж: " + s.src, { x, y, w, h: 0.22, fontSize: 8, color: C.mute, g: 9 });
+  K.text(sl, "Эх сурвалж: " + s.src, {
+    x,
+    y,
+    w,
+    h: 0.22,
+    fontSize: 8,
+    color: C.mute,
+    g: 9,
+  });
 }
 
 async function thanksSlide(K, sl, s) {
   K.label(sl, s.tag, 0, 1.15, W, C.accent, { align: "center", g: 0 });
   const th = title(K, sl, s.title, 1.4, 1.5, W - 2.8, 50, 1, 0.95, "center");
   const sy = 1.5 + th + 0.1;
-  K.text(sl, s.sub, { x: 1.5, y: sy, w: W - 3, h: 0.45, fontFace: SERIF, italic: true, fontSize: 18, color: C.ink2, align: "center", g: 2 });
+  K.text(sl, s.sub, {
+    x: 1.5,
+    y: sy,
+    w: W - 3,
+    h: 0.45,
+    fontFace: SERIF,
+    italic: true,
+    fontSize: 18,
+    color: C.ink2,
+    align: "center",
+    g: 2,
+  });
 
   // 6 тойрог зураг
   const d = 1.25;
@@ -412,14 +796,53 @@ async function thanksSlide(K, sl, s) {
   for (let i = 0; i < D.TOPICS.length; i++) {
     const t = D.TOPICS[i];
     const g = 3 + i;
-    K.image(sl, await photo(t.img, d, d, { circle: true, grad: 0, border: 0.05 }), ox, oy, d, d, { g, fx: "zoom" });
-    await K.iconDisc(sl, t.icon, ox + d - 0.38, oy + d - 0.38, 0.42, { bg: C.accent, fg: C.white, g });
-    K.text(sl, t.name.toUpperCase(), { x: ox - 0.3, y: oy + d + 0.14, w: d + 0.6, h: 0.3, fontSize: 8, bold: true, color: C.ink2, align: "center", charSpacing: 1, g });
+    K.image(
+      sl,
+      await photo(t.img, d, d, { circle: true, grad: 0, border: 0.05 }),
+      ox,
+      oy,
+      d,
+      d,
+      { g, fx: "zoom" },
+    );
+    await K.iconDisc(sl, t.icon, ox + d - 0.38, oy + d - 0.38, 0.42, {
+      bg: C.accent,
+      fg: C.white,
+      g,
+    });
+    K.text(sl, t.name.toUpperCase(), {
+      x: ox - 0.3,
+      y: oy + d + 0.14,
+      w: d + 0.6,
+      h: 0.3,
+      fontSize: 8,
+      bold: true,
+      color: C.ink2,
+      align: "center",
+      charSpacing: 1,
+      g,
+    });
     ox += d + gap;
   }
   const qw = 2.6;
-  K.rrect(sl, (W - qw) / 2, oy + d + 0.75, qw, 0.46, { fill: C.ink, r: 0.23, g: 10 });
-  K.text(sl, "АСУУЛТ БАЙНА УУ?", { x: (W - qw) / 2, y: oy + d + 0.75, w: qw, h: 0.46, fontSize: 10, bold: true, color: C.paper, align: "center", valign: "middle", charSpacing: 2, g: 10 });
+  K.rrect(sl, (W - qw) / 2, oy + d + 0.75, qw, 0.46, {
+    fill: C.ink,
+    r: 0.23,
+    g: 10,
+  });
+  K.text(sl, "АСУУЛТ БАЙНА УУ?", {
+    x: (W - qw) / 2,
+    y: oy + d + 0.75,
+    w: qw,
+    h: 0.46,
+    fontSize: 10,
+    bold: true,
+    color: C.paper,
+    align: "center",
+    valign: "middle",
+    charSpacing: 2,
+    g: 10,
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -429,9 +852,11 @@ async function thanksSlide(K, sl, s) {
 /** Слайдын XML-д push шилжилт ба бүлэглэсэн гарч ирэх анимэйшн нэмнэ */
 function animateSlideXml(xml) {
   const shapes = [];
-  const re = /<p:(sp|pic)>\s*<p:nv(?:Sp|Pic)Pr>\s*<p:cNvPr id="(\d+)" name="g(\d+)_(\w+)_\d+"/g;
+  const re =
+    /<p:(sp|pic)>\s*<p:nv(?:Sp|Pic)Pr>\s*<p:cNvPr id="(\d+)" name="g(\d+)_(\w+)_\d+"/g;
   let m;
-  while ((m = re.exec(xml))) shapes.push({ kind: m[1], id: m[2], g: Number(m[3]), fx: m[4] });
+  while ((m = re.exec(xml)))
+    shapes.push({ kind: m[1], id: m[2], g: Number(m[3]), fx: m[4] });
 
   let ctn = 2;
   const id = () => ++ctn;
@@ -496,8 +921,14 @@ function animateSlideXml(xml) {
       `</p:timing>`;
   }
   // хуучин transition/timing байвал арилгаад clrMapOvr-ийн дараа оруулна
-  xml = xml.replace(/<p:transition[\s\S]*?<\/p:transition>/, "").replace(/<p:timing>[\s\S]*?<\/p:timing>/, "");
-  if (xml.includes("</p:clrMapOvr>")) return xml.replace("</p:clrMapOvr>", "</p:clrMapOvr>" + transition + timing);
+  xml = xml
+    .replace(/<p:transition[\s\S]*?<\/p:transition>/, "")
+    .replace(/<p:timing>[\s\S]*?<\/p:timing>/, "");
+  if (xml.includes("</p:clrMapOvr>"))
+    return xml.replace(
+      "</p:clrMapOvr>",
+      "</p:clrMapOvr>" + transition + timing,
+    );
   return xml.replace("</p:cSld>", "</p:cSld>" + transition + timing);
 }
 
@@ -508,17 +939,26 @@ function animateSlideXml(xml) {
 async function build() {
   const pres = new pptxgen();
   pres.layout = "LAYOUT_WIDE";
-  pres.title = "Хэн ч заагаагүй — өөрөө сурсан 6 зүйл";
+  pres.title = "Хэн ч заагаагүй, өөрөө сурсан 6 зүйл";
   pres.author = "Бие даалт";
   pres.theme = { headFontFace: SERIF, bodyFontFace: SANS };
-  pres.defineSlideMaster({ title: "PAPER", background: { data: bgData("bg-faint.jpg") } });
-  pres.defineSlideMaster({ title: "PAPER_INTRO", background: { data: bgData("bg-intro.jpg") } });
+  pres.defineSlideMaster({
+    title: "PAPER",
+    background: { data: bgData("bg-faint.jpg") },
+  });
+  pres.defineSlideMaster({
+    title: "PAPER_INTRO",
+    background: { data: bgData("bg-intro.jpg") },
+  });
   const K = makeKit(pres);
   const n = D.slides.length;
 
   for (let i = 0; i < n; i++) {
     const s = D.slides[i];
-    const sl = pres.addSlide({ masterName: s.kind === "cover" || s.kind === "thanks" ? "PAPER_INTRO" : "PAPER" });
+    const sl = pres.addSlide({
+      masterName:
+        s.kind === "cover" || s.kind === "thanks" ? "PAPER_INTRO" : "PAPER",
+    });
     const sub =
       s.kind === "idea" || s.kind === "case"
         ? `${nn(s.topic)} · ${D.TOPICS[s.topic].name}`
@@ -545,14 +985,29 @@ const tp = "ppt/theme/theme1.xml";
 zip.file(
   tp,
   (await zip.file(tp).async("string"))
-    .replace(/<a:hlink>[\s\S]*?<\/a:hlink>/, `<a:hlink><a:srgbClr val="${C.ink}"/></a:hlink>`)
-    .replace(/<a:folHlink>[\s\S]*?<\/a:folHlink>/, `<a:folHlink><a:srgbClr val="${C.accent}"/></a:folHlink>`),
+    .replace(
+      /<a:hlink>[\s\S]*?<\/a:hlink>/,
+      `<a:hlink><a:srgbClr val="${C.ink}"/></a:hlink>`,
+    )
+    .replace(
+      /<a:folHlink>[\s\S]*?<\/a:folHlink>/,
+      `<a:folHlink><a:srgbClr val="${C.accent}"/></a:folHlink>`,
+    ),
 );
 // Шилжилт + анимэйшн
 for (const name of Object.keys(zip.files)) {
-  if (/^ppt\/slides\/slide\d+\.xml$/.test(name)) zip.file(name, animateSlideXml(await zip.file(name).async("string")));
+  if (/^ppt\/slides\/slide\d+\.xml$/.test(name))
+    zip.file(name, animateSlideXml(await zip.file(name).async("string")));
 }
 // ZIP доторх хавтасны бичлэгийг арилгана (OneDrive/Google Drive-д нээгдэхгүй байх асуудлаас сэргийлж)
-for (const name of Object.keys(zip.files)) if (zip.files[name].dir) delete zip.files[name];
-fs.writeFileSync(file, await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
-console.log("✓", path.relative(ROOT, file), (fs.statSync(file).size / 1e6).toFixed(1) + " MB");
+for (const name of Object.keys(zip.files))
+  if (zip.files[name].dir) delete zip.files[name];
+fs.writeFileSync(
+  file,
+  await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }),
+);
+console.log(
+  "✓",
+  path.relative(ROOT, file),
+  (fs.statSync(file).size / 1e6).toFixed(1) + " MB",
+);

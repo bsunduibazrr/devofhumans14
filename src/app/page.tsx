@@ -21,9 +21,30 @@ import {
 /* Hourglass poses                                                     */
 /* ------------------------------------------------------------------ */
 
-const POSE_INTRO: SlideState = { x: -0.55, y: 0.1, s: 1.1, rx: 0.16, rz: -0.15, o: 0.22 };
-const POSE_THANKS: SlideState = { x: 0, y: 0.12, s: 1.25, rx: 0.1, rz: 0.08, o: 0.16 };
-const POSE_FAINT: SlideState = { x: 0.05, y: 0, s: 1.4, rx: 0.06, rz: 0.04, o: 0.08 };
+const POSE_INTRO: SlideState = {
+  x: -0.55,
+  y: 0.1,
+  s: 1.1,
+  rx: 0.16,
+  rz: -0.15,
+  o: 0.22,
+};
+const POSE_THANKS: SlideState = {
+  x: 0,
+  y: 0.12,
+  s: 1.25,
+  rx: 0.1,
+  rz: 0.08,
+  o: 0.16,
+};
+const POSE_FAINT: SlideState = {
+  x: 0.05,
+  y: 0,
+  s: 1.4,
+  rx: 0.06,
+  rz: 0.04,
+  o: 0.08,
+};
 const POSE_CORNER: SlideState[] = [
   { x: 0.86, y: 0.6, s: 0.3, rx: 0.3, rz: -0.2, o: 0.5 },
   { x: -0.88, y: -0.6, s: 0.28, rx: -0.28, rz: 0.3, o: 0.5 },
@@ -132,9 +153,6 @@ function Cover({ s }: { s: CoverSlide }) {
         <p className="sl-sub rv" style={d(4)}>
           {s.sub}
         </p>
-        <div className="sl-hint rv" style={d(6)}>
-          <span>→</span> товчоор үргэлжлүүлнэ
-        </div>
       </div>
       <div className="sl-mosaic">
         {TOPICS.map((t, i) => {
@@ -144,7 +162,13 @@ function Cover({ s }: { s: CoverSlide }) {
               <img src={t.img} alt="" />
               <div className="sl-tile-info">
                 <span className="sl-tile-n">{nn(i)}</span>
-                <Badge icon={Icon} tone="glass" size={40} round className="sl-tile-icon" />
+                <Badge
+                  icon={Icon}
+                  tone="glass"
+                  size={40}
+                  round
+                  className="sl-tile-icon"
+                />
                 <span className="sl-tile-name">{t.name}</span>
               </div>
             </div>
@@ -176,8 +200,17 @@ function Idea({ s }: { s: IdeaSlide }) {
             const Icon = c.icon;
             return (
               <li className="pop" key={c.text} style={d(4 + i)}>
-                <Icon className="sl-chip-wm" size={110} strokeWidth={1} aria-hidden="true" />
-                <Badge icon={Icon} tone={i === 1 ? "accent" : "ink"} size={56} />
+                <Icon
+                  className="sl-chip-wm"
+                  size={110}
+                  strokeWidth={1}
+                  aria-hidden="true"
+                />
+                <Badge
+                  icon={Icon}
+                  tone={i === 1 ? "accent" : "ink"}
+                  size={56}
+                />
                 <span>{c.text}</span>
               </li>
             );
@@ -194,7 +227,14 @@ function Idea({ s }: { s: IdeaSlide }) {
       <div className="sl-media">
         <PhotoFrame p={s.photo} className="big" />
         {s.inset && <PhotoFrame p={s.inset} className="inset" />}
-        <Badge icon={t.icon} tone="accent" size={78} round stroke={1.5} className="sl-media-icon" />
+        <Badge
+          icon={t.icon}
+          tone="accent"
+          size={78}
+          round
+          stroke={1.5}
+          className="sl-media-icon"
+        />
       </div>
     </div>
   );
@@ -228,7 +268,13 @@ function Case({ s }: { s: CaseSlide }) {
             const Icon = st.icon;
             return (
               <div className="sl-stat rv" key={st.label} style={d(4 + i)}>
-                <Badge icon={Icon} tone="soft" size={44} round className="sl-stat-icon" />
+                <Badge
+                  icon={Icon}
+                  tone="soft"
+                  size={44}
+                  round
+                  className="sl-stat-icon"
+                />
                 <div className="sl-stat-num" data-count={st.num}>
                   {st.num}
                 </div>
@@ -238,7 +284,13 @@ function Case({ s }: { s: CaseSlide }) {
           })}
         </div>
         <div className="sl-insight rv" style={d(8)}>
-          <Badge icon={Lightbulb} tone="accent" size={50} round className="sl-insight-icon" />
+          <Badge
+            icon={Lightbulb}
+            tone="accent"
+            size={50}
+            round
+            className="sl-insight-icon"
+          />
           <p>{s.insight}</p>
         </div>
         <p className="sl-src rv" style={d(9)}>
@@ -266,7 +318,14 @@ function Thanks({ s }: { s: ThanksSlide }) {
             <li className="pop" key={t.key} style={d(4 + i)}>
               <span className="sl-orb">
                 <img src={t.img} alt="" />
-                <Badge icon={Icon} tone="accent" size={38} round stroke={1.8} className="sl-orb-icon" />
+                <Badge
+                  icon={Icon}
+                  tone="accent"
+                  size={38}
+                  round
+                  stroke={1.8}
+                  className="sl-orb-icon"
+                />
               </span>
               <span className="sl-orb-name">{t.name}</span>
             </li>
