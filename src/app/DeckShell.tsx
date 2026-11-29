@@ -221,8 +221,7 @@ export default function DeckShell({
     if (!root) return;
     const els = Array.from(root.querySelectorAll<HTMLElement>("[data-count]"));
     els.forEach((el) => (el.textContent = el.dataset.count ?? ""));
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
-      return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const id = window.setTimeout(() => els.forEach(countUp), 650);
     return () => window.clearTimeout(id);
   }, [index]);
@@ -260,8 +259,14 @@ export default function DeckShell({
       className={`slides-wrapper b3 ${className ?? ""}`}
       onMouseMove={(e) => {
         const el = e.currentTarget;
-        el.style.setProperty("--mx", String(e.clientX / window.innerWidth - 0.5));
-        el.style.setProperty("--my", String(e.clientY / window.innerHeight - 0.5));
+        el.style.setProperty(
+          "--mx",
+          String(e.clientX / window.innerWidth - 0.5),
+        );
+        el.style.setProperty(
+          "--my",
+          String(e.clientY / window.innerHeight - 0.5),
+        );
       }}
       onTouchStart={(e) => {
         touchStartX.current = e.changedTouches[0].clientX;
@@ -296,17 +301,6 @@ export default function DeckShell({
           <b style={{ color: "var(--accent)" }}>{brand}</b>
           <span>·</span>
           <span>{brandSub(index)}</span>
-        </div>
-        <div className="deck-right">
-          <a
-            className="deck-dl"
-            href={pptx}
-            download
-            title="PowerPoint файлаар татах"
-          >
-            <Download size={14} strokeWidth={2} />
-            <span>PPT TATAX</span>
-          </a>
         </div>
       </header>
 

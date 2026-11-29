@@ -1,6 +1,3 @@
-/* «Хэн ч заагаагүй — өөрөө сурсан 6 зүйл»: слайдын агуулга.
-   Вэб (src/app/page.tsx) болон PowerPoint (scripts/build-pptx.mjs) хоёулаа эндээс уншина. */
-
 import type { LucideIcon } from "lucide-react";
 import {
   Baby,
@@ -103,10 +100,25 @@ export const DECK_TITLE = "Өөрөө сурсан 6 зүйл";
 
 export const TOPICS: Topic[] = [
   { key: "laugh", name: "Инээх, уйлах", icon: Smile, img: "/images/laugh.jpg" },
-  { key: "grasp", name: "Барих, шүүрэх", icon: HandGrab, img: "/images/grasp.jpg" },
+  {
+    key: "grasp",
+    name: "Барих, шүүрэх",
+    icon: HandGrab,
+    img: "/images/grasp.jpg",
+  },
   { key: "bike", name: "Дугуй унах", icon: Bike, img: "/images/bike.jpg" },
-  { key: "phone", name: "Утас, апп", icon: Smartphone, img: "/images/tablet.jpg" },
-  { key: "mistake", name: "Алдаанаас суралцах", icon: RotateCcw, img: "/images/blocks.jpg" },
+  {
+    key: "phone",
+    name: "Утас, апп",
+    icon: Smartphone,
+    img: "/images/tablet.jpg",
+  },
+  {
+    key: "mistake",
+    name: "Алдаанаас суралцах",
+    icon: RotateCcw,
+    img: "/images/blocks.jpg",
+  },
   { key: "home", name: "Гэрээ таних", icon: House, img: "/images/ger.jpg" },
 ];
 
@@ -119,9 +131,15 @@ export const slides: Slide[] = [
   {
     kind: "cover",
     name: "Нүүр",
+<<<<<<< Updated upstream
     tag: "Бие даалт · Хүний хөгжил",
     title: `Хэнээр ч заалгаагүй — ${mark("өөрөө")} сурсан 6 зүйл`,
     sub: "Хүн төрөлхийн суралцагч. Зургаан жишээ, зургаан бодит кейс.",
+=======
+    tag: " ",
+    title: `Хэн ч заагаагүй, ${mark("өөрөө")} сурсан 6 зүйл`,
+    sub: " ",
+>>>>>>> Stashed changes
   },
 
   /* ============ 01 · ИНЭЭХ, УЙЛАХ ============ */
@@ -164,12 +182,14 @@ export const slides: Slide[] = [
       { icon: Globe, num: "23", label: "улсын тамирчин" },
       { icon: Eye, num: "=", label: "хараатай, хараагүйн царай ижил" },
     ],
-    insight: "Төрөлхийн хараагүй тамирчид ялалт, ялагдлаа яг адилхан илэрхийлэв.",
+    insight:
+      "Төрөлхийн хараагүй тамирчид ялалт, ялагдлаа яг адилхан илэрхийлэв.",
     photo: {
       src: "/images/smile-case.jpg",
       alt: "Монгол жүдочин Д. Өлзийбаяр ялалтаа гараа өргөн тэмдэглэж байна",
       badge: "МАЦУМОТО · 2009",
-      credit: "Монгол жүдочин Д. Өлзийбаяр · Mongol1199 · CC BY-SA · жишээ зураг",
+      credit:
+        "Монгол жүдочин Д. Өлзийбаяр · Mongol1199 · CC BY-SA · жишээ зураг",
     },
     src: "Matsumoto & Willingham, J. of Personality and Social Psychology, 2009",
   },
@@ -248,11 +268,20 @@ export const slides: Slide[] = [
     ],
     title: `${mark("Эсрэг")} жолоодлоготой дугуй`,
     stats: [
+<<<<<<< Updated upstream
   { icon: Timer, num: "8", label: "сар · насанд хүрсэн хүн" },
   { icon: Baby, num: "2", label: "долоо хоног · 6 настай хүүхэд" },
   { icon: Repeat, num: "5", label: "минут · өдөр бүрийн оролдлого" },
 ],
     insight: "Жолоо нь эсрэг чиглэлд эргэдэг дугуйг 6 настай хүүхэд насанд хүрсэн хүнээс илүү хурдан унаж сурсан байна.",
+=======
+      { icon: Timer, num: "8", label: "сарын дараа том хүн дахин сурав" },
+      { icon: Baby, num: "2", label: "долоо хоногт 6 настай хүү нь сурав" },
+      { icon: Repeat, num: "5", label: "минут · өдөр бүр оролдов" },
+    ],
+    insight:
+      "Жолоо урвуу эргэдэг дугуйг хүүхэд том хүнээс хэд дахин хурдан эзэмшив.",
+>>>>>>> Stashed changes
     photo: {
       src: "/images/bike-case.jpg",
       alt: "Хүү дугуй унаж инээмсэглэж байна",
@@ -296,7 +325,12 @@ export const slides: Slide[] = [
       { icon: LayoutGrid, num: "47 апп", label: "Нэг хүүхдийн өдөрт ашигласан апп" },
       { icon: Lightbulb, num: "5 сар", label: "Android системийг өөрчлөх хүртэлх хугацаа" },
     ],
+<<<<<<< Updated upstream
     insight: "Бичиг үсэг мэддэггүй хүүхдүүд таблетыг өөрсдөө асааж, сониуч зан, оролдлогоороо ашиглаж сурсан байна.",
+=======
+    insight:
+      "Бичиг үсэггүй хүүхдүүд хэнээр ч заалгалгүй бүгдийг өөрсдөө олсон.",
+>>>>>>> Stashed changes
     photo: {
       src: "/images/kids-devices.jpg",
       alt: "Африкийн хүүхдүүд зөөврийн компьютер ашиглаж байна",
@@ -384,7 +418,8 @@ export const slides: Slide[] = [
       { icon: TrainFront, num: "1,000+", label: "км холдсон" },
       { icon: House, num: "25", label: "жилийн дараа гэртээ" },
     ],
-    insight: "Сару Бриерли бага насны дурсамжаараа Google Earth-ээс гэрээ олсон.",
+    insight:
+      "Сару Бриерли бага насны дурсамжаараа Google Earth-ээс гэрээ олсон.",
     photo: {
       src: "/images/khandwa.jpg",
       alt: "Энэтхэгийн Хандва хотын төмөр замын буудал",
@@ -400,6 +435,6 @@ export const slides: Slide[] = [
     name: "Баярлалаа",
     tag: "Төгсгөл",
     title: `Анхаарал хандуулсанд ${mark("баярлалаа")}`,
-    sub: "Хамгийн сайн багш — сониуч зан, оролдлого, алдаа.",
+    sub: " ",
   },
 ];
